@@ -11,15 +11,18 @@ src/
 │   ├── exceptions/                  # custom domain exceptions (e.g. OwnershipViolationException)
 │   ├── pipes/                       # custom pipes beyond the global ValidationPipe
 │   └── types/                       # shared TS types/interfaces
-├── config/                          # env schema (Joi/Zod), typed ConfigService wrapper
+├── config/                          # env schema (Joi/Zod), typed ConfigService wrapper, Winston options factory
 ├── database/
-│   └── prisma/                      # PrismaService, PrismaModule (global, exported everywhere)
+│   ├── prisma/                      # PrismaService, PrismaModule (global, exported everywhere)
+│   └── redis/                       # shared ioredis client (global) — health checks, throttler storage, later: cache/adapter
+├── health/                          # @nestjs/terminus HealthController (/health/live, /health/ready) + custom indicators
 ├── jobs/                            # scheduled/cron-style jobs (not request-triggered)
 │   ├── escalation-sweep/            # marks OPEN escalations past expiresAt as EXPIRED
 │   ├── certificate-issuance/        # safety-net sweep in case event-driven issuance is missed
 │   └── embedding-worker/            # consumes LessonContentUpdatedEvent / EscalationAnsweredEvent
 ├── queues/                          # RabbitMQ wiring
-│   ├── config/                      # exchange/queue/binding declarations, DLQ config
+│   ├── queues.module.ts             # registers RabbitMQModule: shared exchanges + DLQ (Phase 0 scope)
+│   ├── config/                      # exchange/queue/binding name constants, DLQ config
 │   ├── producers/                   # thin wrappers modules use to publish events
 │   └── consumers/                   # cross-module consumers not owned by a single feature module
 ├── interceptors/                    # logging/correlation-id, response transform
@@ -101,3 +104,4 @@ modules/<name>/
 3. **Infrastructure implements interfaces defined in `domain`** (or `application` for simpler modules) — this is what makes repositories swappable/mockable in tests.
 4. **Cross-module imports only flow in the direction shown in `dependency-graph.md`.** If a new feature seems to require a reverse-direction import, it's a signal the interaction should be an event instead — raise it, don't silently add the import.
 5. **One `__tests__` folder per module**, not a parallel top-level `test/` tree mirroring `src/` — keeps tests next to the code they verify, consistent with the "integration tests colocated" convention in `coding-standards.md`.
+6. **`health/` and `database/redis/` added during Phase 0**, not in the original tree. Neither is a bounded-context module (nothing in `dependency-graph.md` owns them) nor did the original tree have a slot for cross-cutting infra beyond `config/`/`database/prisma/` — `health/` holds the `@nestjs/terminus` liveness/readiness endpoints implementation-plan.md's Phase 0 requires, and `database/redis/` is the single shared `ioredis` client instance used by health checks, throttler storage, and (later) caching/the Socket.IO adapter. Both are global, connection-lifecycle infra of the same kind as `database/prisma/`, so they live alongside it rather than under `modules/`.

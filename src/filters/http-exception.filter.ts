@@ -8,11 +8,17 @@ import {
 } from '@nestjs/common';
 import type { LoggerService } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { STATUS_CODES } from 'node:http';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import { DomainException } from '../common/exceptions/domain.exception';
 import { getCorrelationId } from '../interceptors/correlation-id.context';
 
 const GENERIC_SERVER_ERROR_MESSAGE = 'Internal server error';
+
+/** Human-readable reason phrase matching api-spec.md's error envelope example (e.g. "Bad Request", not "BAD_REQUEST"). */
+function reasonPhrase(status: HttpStatus): string {
+  return STATUS_CODES[status] ?? 'Error';
+}
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -64,7 +70,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (exception instanceof DomainException) {
       return {
         statusCode: exception.httpStatus,
-        error: HttpStatus[exception.httpStatus] ?? 'Error',
+        error: reasonPhrase(exception.httpStatus),
         message: exception.message,
       };
     }
@@ -79,14 +85,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
             exception.message);
       return {
         statusCode: status,
-        error: HttpStatus[status] ?? 'Error',
+        error: reasonPhrase(status),
         message,
       };
     }
 
     return {
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
-      error: 'Internal Server Error',
+      error: reasonPhrase(HttpStatus.INTERNAL_SERVER_ERROR),
       message: isProduction
         ? GENERIC_SERVER_ERROR_MESSAGE
         : exception instanceof Error
