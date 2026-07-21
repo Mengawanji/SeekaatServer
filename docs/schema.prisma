@@ -1,0 +1,646 @@
+// ============================================================================
+// SEEKAAT — Prisma Schema
+// Single-tenant public marketplace learning platform w/ AI tutoring (RAG)
+// ============================================================================
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pgvector(map: "vector"), pg_trgm]
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum Role {
+  STUDENT
+  INSTRUCTOR
+  ADMIN
+}
+
+enum InstructorApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum OAuthProvider {
+  GOOGLE
+}
+
+enum CourseStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum AssetType {
+  VIDEO
+  PDF
+  TEXT
+}
+
+enum AssetStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum TranscodeJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum PurchaseStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSED
+}
+
+enum ConversationStatus {
+  ACTIVE
+  ESCALATED
+  CLOSED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  INSTRUCTOR
+}
+
+enum EscalationStatus {
+  OPEN
+  ANSWERED
+  EXPIRED
+}
+
+enum KnowledgeSourceType {
+  LESSON_CONTENT
+  INSTRUCTOR_ANSWER
+}
+
+enum NotificationChannel {
+  EMAIL
+  IN_APP
+  WEBSOCKET
+}
+
+enum NotificationType {
+  INSTRUCTOR_APPROVAL_DECISION
+  COURSE_PUBLISHED
+  ENROLLMENT_CONFIRMED
+  PURCHASE_RECEIPT
+  REFUND_PROCESSED
+  AI_ESCALATION_CREATED
+  AI_ESCALATION_ANSWERED
+  AI_ESCALATION_EXPIRED
+  CERTIFICATE_ISSUED
+  REVIEW_RECEIVED
+}
+
+enum AuditAction {
+  USER_SUSPENDED
+  USER_REINSTATED
+  INSTRUCTOR_APPROVED
+  INSTRUCTOR_REJECTED
+  COURSE_APPROVED
+  COURSE_REJECTED
+  COURSE_ARCHIVED
+  REVIEW_REMOVED
+  REFUND_APPROVED
+  REFUND_REJECTED
+}
+
+// ============================================================================
+// IDENTITY & ACCESS
+// ============================================================================
+
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique
+  passwordHash      String? // nullable: OAuth-only accounts have no password until they set one
+  firstName         String
+  lastName          String
+  avatarUrl         String?
+  role              Role      @default(STUDENT)
+  isEmailVerified   Boolean   @default(false)
+  isSuspended       Boolean   @default(false)
+  lastLoginAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+
+  instructorProfile InstructorProfile?
+  oauthAccounts     OAuthAccount[]
+  refreshTokens     RefreshToken[]
+  emailVerifications EmailVerificationToken[]
+  passwordResets    PasswordResetToken[]
+
+  coursesTaught     Course[]           @relation("InstructorCourses")
+  enrollments       Enrollment[]
+  purchases         Purchase[]
+  reviews           Review[]
+  conversations     Conversation[]
+  notifications     Notification[]
+  auditLogsAsActor  AuditLog[]         @relation("AuditActor")
+  // NOTE: no `auditLogsAsTarget` relation field here — AuditLog.targetId/targetType
+  // is an intentionally polymorphic reference (User | Course | Review | Refund),
+  // not a Prisma-level FK relation. Do not add a named relation for it.
+
+  @@index([role])
+  @@index([email])
+  @@map("users")
+}
+
+model InstructorProfile {
+  id                String                   @id @default(uuid())
+  userId            String                   @unique
+  user              User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio               String?
+  headline          String?
+  credentialDocUrl  String? // S3 key for uploaded credentials/ID
+  status            InstructorApprovalStatus @default(PENDING)
+  reviewedByAdminId String?
+  reviewedAt        DateTime?
+  rejectionReason   String?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  @@index([status])
+  @@map("instructor_profiles")
+}
+
+model OAuthAccount {
+  id                String        @id @default(uuid())
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          OAuthProvider
+  providerAccountId String
+  createdAt         DateTime      @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+// One row per device/session. `familyId` groups a rotation chain so token-reuse
+// detection can revoke the entire family if a rotated-out token is replayed.
+model RefreshToken {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  familyId    String
+  deviceLabel String? // parsed User-Agent, e.g. "Chrome on macOS"
+  ipAddress   String?
+  isRevoked   Boolean   @default(false)
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  revokedAt   DateTime?
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// ============================================================================
+// CATALOG
+// ============================================================================
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  courses     Course[]
+
+  @@map("categories")
+}
+
+model Course {
+  id             String       @id @default(uuid())
+  title          String
+  slug           String       @unique
+  subtitle       String?
+  description    String
+  thumbnailUrl   String?
+  priceCents     Int // USD cents; 0 = free course
+  level          CourseLevel  @default(BEGINNER)
+  status         CourseStatus @default(DRAFT)
+  categoryId     String
+  category       Category     @relation(fields: [categoryId], references: [id])
+  instructorId   String
+  instructor     User         @relation("InstructorCourses", fields: [instructorId], references: [id])
+
+  submittedAt    DateTime?
+  reviewedAt     DateTime?
+  reviewedByAdminId String?
+  rejectionReason String?
+  publishedAt    DateTime?
+  archivedAt     DateTime?
+
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+
+  sections       Section[]
+  enrollments    Enrollment[]
+  purchases      Purchase[]
+  reviews        Review[]
+  conversations  Conversation[]
+
+  // Postgres full-text search vector, maintained via trigger (see migration notes)
+  searchVector   Unsupported("tsvector")?
+
+  @@index([status])
+  @@index([categoryId])
+  @@index([instructorId])
+  @@index([searchVector], type: Gin)
+  @@map("courses")
+}
+
+model Section {
+  id        String   @id @default(uuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String
+  order     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lessons   Lesson[]
+
+  @@index([courseId, order])
+  @@map("sections")
+}
+
+model Lesson {
+  id           String    @id @default(uuid())
+  sectionId    String
+  section      Section   @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  title        String
+  order        Int
+  // Markdown/text body authored directly (in addition to / instead of video+pdf assets)
+  textContent  String?
+  // Hash of (textContent + associated asset transcripts). Changing it triggers re-embedding.
+  contentHash  String?
+  durationSec  Int? // for video lessons, populated after transcode
+  isPreview    Boolean   @default(false) // free preview lesson, viewable pre-enrollment
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  assets       Asset[]
+  progress     Progress[]
+  knowledgeChunks KnowledgeChunk[]
+
+  @@index([sectionId, order])
+  @@map("lessons")
+}
+
+// ============================================================================
+// LEARNING
+// ============================================================================
+
+model Enrollment {
+  id           String    @id @default(uuid())
+  studentId    String
+  student      User      @relation(fields: [studentId], references: [id])
+  courseId     String
+  course       Course    @relation(fields: [courseId], references: [id])
+  purchaseId   String    @unique
+  purchase     Purchase  @relation(fields: [purchaseId], references: [id])
+  enrolledAt   DateTime  @default(now())
+  completedAt  DateTime? // set when 100% of lessons complete
+
+  progress     Progress[]
+  bookmarks    Bookmark[]
+  notes        Note[]
+  certificate  Certificate?
+
+  @@unique([studentId, courseId])
+  @@index([studentId])
+  @@index([courseId])
+  @@map("enrollments")
+}
+
+model Progress {
+  id           String     @id @default(uuid())
+  enrollmentId String
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lessonId     String
+  lesson       Lesson     @relation(fields: [lessonId], references: [id])
+  isCompleted  Boolean    @default(false)
+  lastPositionSec Int?    // resume-playback position for video lessons
+  completedAt  DateTime?
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([enrollmentId, lessonId])
+  @@index([enrollmentId])
+  @@map("progress")
+}
+
+model Bookmark {
+  id           String     @id @default(uuid())
+  enrollmentId String
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lessonId     String
+  timestampSec Int? // optional: bookmark a specific point in a video
+  note         String?
+  createdAt    DateTime   @default(now())
+
+  @@index([enrollmentId])
+  @@map("bookmarks")
+}
+
+model Note {
+  id           String     @id @default(uuid())
+  enrollmentId String
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lessonId     String
+  content      String
+  timestampSec Int?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([enrollmentId, lessonId])
+  @@map("notes")
+}
+
+model Review {
+  id        String    @id @default(uuid())
+  courseId  String
+  course    Course    @relation(fields: [courseId], references: [id])
+  studentId String
+  student   User      @relation(fields: [studentId], references: [id])
+  rating    Int // 1..5, validated at application layer
+  comment   String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([courseId, studentId])
+  @@index([courseId])
+  @@map("reviews")
+}
+
+model Certificate {
+  id               String     @id @default(uuid())
+  enrollmentId     String     @unique
+  enrollment       Enrollment @relation(fields: [enrollmentId], references: [id])
+  verificationCode String     @unique // nanoid, public, unguessable
+  pdfUrl           String
+  issuedAt         DateTime   @default(now())
+
+  @@map("certificates")
+}
+
+// ============================================================================
+// COMMERCE
+// ============================================================================
+
+model Purchase {
+  id                    String         @id @default(uuid())
+  studentId             String
+  student               User           @relation(fields: [studentId], references: [id])
+  courseId              String
+  course                Course         @relation(fields: [courseId], references: [id])
+  amountCents           Int
+  currency              String         @default("usd")
+  status                PurchaseStatus @default(PENDING)
+  stripePaymentIntentId String?        @unique
+  stripeCheckoutSessionId String?      @unique
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  enrollment            Enrollment?
+  refund                Refund?
+
+  @@index([studentId])
+  @@index([courseId])
+  @@index([status])
+  @@map("purchases")
+}
+
+model Refund {
+  id            String       @id @default(uuid())
+  purchaseId    String       @unique
+  purchase      Purchase     @relation(fields: [purchaseId], references: [id])
+  reason        String?
+  status        RefundStatus @default(REQUESTED)
+  stripeRefundId String?     @unique
+  requestedAt   DateTime     @default(now())
+  processedAt   DateTime?
+  reviewedByAdminId String?
+
+  @@index([status])
+  @@map("refunds")
+}
+
+// ============================================================================
+// AI TUTORING (RAG)
+// ============================================================================
+
+// One persistent thread per (student, course) — per Phase 1 confirmation.
+model Conversation {
+  id        String             @id @default(uuid())
+  studentId String
+  student   User               @relation(fields: [studentId], references: [id])
+  courseId  String
+  course    Course             @relation(fields: [courseId], references: [id])
+  status    ConversationStatus @default(ACTIVE)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  messages  Message[]
+
+  @@unique([studentId, courseId])
+  @@index([studentId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           MessageRole
+  content        String
+  lessonId       String? // which lesson the student was viewing when asking (context anchor)
+  // AI-only fields:
+  confidenceScore Decimal?    @db.Decimal(3, 1) // 0.0 - 10.0
+  retrievedChunkIds String[]  @default([]) // KnowledgeChunk ids used for this answer, for traceability
+  createdAt      DateTime     @default(now())
+
+  escalation     Escalation?
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model Escalation {
+  id                String           @id @default(uuid())
+  messageId         String           @unique
+  message           Message          @relation(fields: [messageId], references: [id])
+  courseId          String
+  instructorId      String // denormalized from course.instructorId at creation time for fast lookup/notification
+  status            EscalationStatus @default(OPEN)
+  instructorAnswer  String?
+  answeredAt        DateTime?
+  expiresAt         DateTime // createdAt + 7 days
+  createdAt         DateTime         @default(now())
+
+  @@index([instructorId, status])
+  @@index([status, expiresAt]) // for the sweep job finding expired escalations
+  @@map("escalations")
+}
+
+// pgvector store. embedding dimensionality = 3072 (text-embedding-3-large).
+model KnowledgeChunk {
+  id          String              @id @default(uuid())
+  lessonId    String
+  lesson      Lesson              @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  sourceType  KnowledgeSourceType
+  sourceId    String // Lesson.id (content chunk) or Escalation.id (accepted instructor answer)
+  chunkText   String
+  chunkIndex  Int // ordering within the source document
+  embedding   Unsupported("vector(3072)")?
+  createdAt   DateTime            @default(now())
+
+  @@index([lessonId])
+  @@index([sourceType, sourceId])
+  @@map("knowledge_chunks")
+  // HNSW index on `embedding` created via raw SQL migration (Prisma can't express
+  // vector index operator classes declaratively yet) — see migration notes below.
+}
+
+// ============================================================================
+// MEDIA
+// ============================================================================
+
+model Asset {
+  id           String        @id @default(uuid())
+  lessonId     String
+  lesson       Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  type         AssetType
+  status       AssetStatus   @default(PENDING)
+  originalKey  String // raw S3 key, pre-processing
+  processedKey String? // final S3 key (HLS manifest prefix for video, sanitized PDF, etc.)
+  transcriptText String?     // extracted/transcribed text — feeds embedding pipeline
+  mimeType     String
+  sizeBytes    Int
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  transcodeJob TranscodeJob?
+
+  @@index([lessonId])
+  @@map("assets")
+}
+
+model TranscodeJob {
+  id          String              @id @default(uuid())
+  assetId     String              @unique
+  asset       Asset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  status      TranscodeJobStatus  @default(QUEUED)
+  attempts    Int                 @default(0)
+  errorMessage String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime            @default(now())
+
+  @@index([status])
+  @@map("transcode_jobs")
+}
+
+// ============================================================================
+// NOTIFICATIONS
+// ============================================================================
+
+model Notification {
+  id        String              @id @default(uuid())
+  userId    String
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  channel   NotificationChannel
+  title     String
+  body      String
+  metadata  Json? // e.g. { courseId, escalationId } for client-side deep linking
+  isRead    Boolean             @default(false)
+  readAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+// ============================================================================
+// AUDIT LOG
+// ============================================================================
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  action     AuditAction
+  actorId    String // admin who performed the action
+  actor      User        @relation("AuditActor", fields: [actorId], references: [id])
+  targetId   String? // affected user/course/review id, polymorphic — no FK constraint
+  targetType String? // "User" | "Course" | "Review" | "Refund"
+  metadata   Json?
+  createdAt  DateTime    @default(now())
+
+  @@index([actorId])
+  @@index([targetType, targetId])
+  @@map("audit_logs")
+}
