@@ -4,6 +4,11 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 
+interface HealthReadyResponse {
+  status: string;
+  info: Record<string, { status: string }>;
+}
+
 describe('Health (e2e)', () => {
   let app: INestApplication<App>;
 
@@ -32,10 +37,11 @@ describe('Health (e2e)', () => {
       .get('/health/ready')
       .expect(200)
       .expect((res) => {
-        expect(res.body.status).toBe('ok');
-        expect(res.body.info.database.status).toBe('up');
-        expect(res.body.info.redis.status).toBe('up');
-        expect(res.body.info.rabbitmq.status).toBe('up');
+        const body = res.body as HealthReadyResponse;
+        expect(body.status).toBe('ok');
+        expect(body.info.database.status).toBe('up');
+        expect(body.info.redis.status).toBe('up');
+        expect(body.info.rabbitmq.status).toBe('up');
       });
   });
 });

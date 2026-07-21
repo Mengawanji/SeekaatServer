@@ -7,6 +7,7 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile
+RUN npx prisma generate --schema=prisma/schema.prisma
 
 # ---- build -------------------------------------------------------------
 FROM node:22-alpine AS build
