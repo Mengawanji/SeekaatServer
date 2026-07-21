@@ -39,9 +39,7 @@ function redactSecrets(info: winston.Logform.TransformableInfo) {
   return scrub(info) as winston.Logform.TransformableInfo;
 }
 
-export function buildWinstonOptions(
-  nodeEnv: string,
-): WinstonModuleOptions {
+export function buildWinstonOptions(nodeEnv: string): WinstonModuleOptions {
   const isProduction = nodeEnv === 'production';
 
   return {

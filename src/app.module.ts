@@ -33,7 +33,12 @@ import { CorrelationIdMiddleware } from './interceptors/correlation-id.middlewar
       inject: [AppConfigService],
       useFactory: (appConfig: AppConfigService) => ({
         secret: appConfig.jwt.accessSecret,
-        signOptions: { expiresIn: appConfig.jwt.accessExpiresIn },
+        // jsonwebtoken's SignOptions#expiresIn is typed as a template-literal
+        // union (e.g. `${number}m`) — our value is validated at boot by
+        // env.schema.ts but is a plain string as far as TS can see here.
+        signOptions: {
+          expiresIn: appConfig.jwt.accessExpiresIn as unknown as number,
+        },
       }),
     }),
     ThrottlerModule.forRootAsync({

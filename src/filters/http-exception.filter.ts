@@ -5,8 +5,8 @@ import {
   HttpException,
   HttpStatus,
   Inject,
-  LoggerService,
 } from '@nestjs/common';
+import type { LoggerService } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import { DomainException } from '../common/exceptions/domain.exception';
@@ -17,7 +17,8 @@ const GENERIC_SERVER_ERROR_MESSAGE = 'Internal server error';
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   constructor(
-    @Inject(WINSTON_MODULE_NEST_PROVIDER) private readonly logger: LoggerService,
+    @Inject(WINSTON_MODULE_NEST_PROVIDER)
+    private readonly logger: LoggerService,
   ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -26,7 +27,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
     const isProduction = process.env.NODE_ENV === 'production';
 
-    const { statusCode, error, message } = this.resolve(exception, isProduction);
+    const { statusCode, error, message } = this.resolve(
+      exception,
+      isProduction,
+    );
 
     const envelope = {
       statusCode,
@@ -44,7 +48,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
         'ExceptionFilter',
       );
     } else {
-      this.logger.warn(`${statusCode} ${error}: ${JSON.stringify(message)}`, 'ExceptionFilter');
+      this.logger.warn(
+        `${statusCode} ${error}: ${JSON.stringify(message)}`,
+        'ExceptionFilter',
+      );
     }
 
     response.status(statusCode).json(envelope);
@@ -53,7 +60,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
   private resolve(
     exception: unknown,
     isProduction: boolean,
-  ): { statusCode: number; error: string; message: string | string[] } {
+  ): { statusCode: HttpStatus; error: string; message: string | string[] } {
     if (exception instanceof DomainException) {
       return {
         statusCode: exception.httpStatus,
@@ -68,7 +75,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       const message =
         typeof body === 'string'
           ? body
-          : ((body as { message?: string | string[] }).message ?? exception.message);
+          : ((body as { message?: string | string[] }).message ??
+            exception.message);
       return {
         statusCode: status,
         error: HttpStatus[status] ?? 'Error',

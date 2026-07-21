@@ -10,7 +10,8 @@ import { REDIS_CLIENT } from './redis.constants';
   providers: [
     {
       provide: REDIS_CLIENT,
-      useFactory: (appConfig: AppConfigService) => new Redis(appConfig.redisUrl),
+      useFactory: (appConfig: AppConfigService) =>
+        new Redis(appConfig.redisUrl),
       inject: [AppConfigService],
     },
   ],

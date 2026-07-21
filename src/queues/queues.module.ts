@@ -10,7 +10,7 @@ import {
 
 @Module({
   imports: [
-    RabbitMQModule.forRootAsync(RabbitMQModule, {
+    RabbitMQModule.forRootAsync({
       imports: [AppConfigModule],
       inject: [AppConfigService],
       useFactory: (appConfig: AppConfigService) => ({

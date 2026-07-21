@@ -13,10 +13,7 @@ export class RedisHealthIndicator {
   async check(key: string) {
     const indicator = this.healthIndicatorService.check(key);
     try {
-      const pong = await this.redis.ping();
-      if (pong !== 'PONG') {
-        throw new Error(`Unexpected PING response: ${pong}`);
-      }
+      await this.redis.ping();
       return indicator.up();
     } catch (error) {
       return indicator.down({ message: (error as Error).message });

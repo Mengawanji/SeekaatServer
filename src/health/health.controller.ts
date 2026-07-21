@@ -1,6 +1,10 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { HealthCheck, HealthCheckService, PrismaHealthIndicator } from '@nestjs/terminus';
+import {
+  HealthCheck,
+  HealthCheckService,
+  PrismaHealthIndicator,
+} from '@nestjs/terminus';
 import { Public } from '../decorators/public.decorator';
 import { PrismaService } from '../database/prisma/prisma.service';
 import { RedisHealthIndicator } from './indicators/redis.health-indicator';
@@ -19,7 +23,9 @@ export class HealthController {
 
   @Public()
   @Get('live')
-  @ApiOperation({ summary: 'Liveness probe — process is up, no dependency checks' })
+  @ApiOperation({
+    summary: 'Liveness probe — process is up, no dependency checks',
+  })
   @ApiResponse({ status: 200, description: 'Process is running' })
   live() {
     return { status: 'ok' };
@@ -28,9 +34,14 @@ export class HealthController {
   @Public()
   @Get('ready')
   @HealthCheck()
-  @ApiOperation({ summary: 'Readiness probe — DB, Redis, RabbitMQ all reachable' })
+  @ApiOperation({
+    summary: 'Readiness probe — DB, Redis, RabbitMQ all reachable',
+  })
   @ApiResponse({ status: 200, description: 'All dependencies healthy' })
-  @ApiResponse({ status: 503, description: 'One or more dependencies unhealthy' })
+  @ApiResponse({
+    status: 503,
+    description: 'One or more dependencies unhealthy',
+  })
   ready() {
     return this.health.check([
       () => this.prismaIndicator.pingCheck('database', this.prisma),

@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import type { LoggerService } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import helmet from 'helmet';
@@ -14,7 +15,7 @@ const HEALTH_ROUTES = ['health/live', 'health/ready'];
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
 
-  const logger = app.get(WINSTON_MODULE_NEST_PROVIDER);
+  const logger = app.get<LoggerService>(WINSTON_MODULE_NEST_PROVIDER);
   app.useLogger(logger);
 
   const appConfig = app.get(AppConfigService);
@@ -44,7 +45,9 @@ async function bootstrap() {
   if (appConfig.swaggerEnabled && !appConfig.isProduction) {
     const config = new DocumentBuilder()
       .setTitle('SEEKAAT API')
-      .setDescription('Single-tenant online learning platform with AI tutoring (RAG)')
+      .setDescription(
+        'Single-tenant online learning platform with AI tutoring (RAG)',
+      )
       .setVersion('1.0')
       .addBearerAuth()
       .build();
@@ -58,4 +61,4 @@ async function bootstrap() {
   logger.log(`SEEKAAT API listening on port ${appConfig.port}`, 'Bootstrap');
 }
 
-bootstrap();
+void bootstrap();

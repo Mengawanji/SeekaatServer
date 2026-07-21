@@ -9,11 +9,13 @@ export class RabbitMQHealthIndicator {
     private readonly healthIndicatorService: HealthIndicatorService,
   ) {}
 
-  async check(key: string) {
+  check(key: string) {
     const indicator = this.healthIndicatorService.check(key);
     if (this.amqpConnection.connected) {
       return indicator.up();
     }
-    return indicator.down({ message: 'RabbitMQ connection is not established' });
+    return indicator.down({
+      message: 'RabbitMQ connection is not established',
+    });
   }
 }

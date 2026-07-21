@@ -4,7 +4,10 @@ import { ApiProperty } from '@nestjs/swagger';
 export class ErrorResponseDto {
   @ApiProperty() statusCode: number;
   @ApiProperty() error: string;
-  @ApiProperty({ type: [String], description: 'Single message or array of validation messages' })
+  @ApiProperty({
+    type: [String],
+    description: 'Single message or array of validation messages',
+  })
   message: string | string[];
   @ApiProperty() path: string;
   @ApiProperty() timestamp: string;
