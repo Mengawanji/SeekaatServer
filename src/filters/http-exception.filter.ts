@@ -1,0 +1,89 @@
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Inject,
+  LoggerService,
+} from '@nestjs/common';
+import { Request, Response } from 'express';
+import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
+import { DomainException } from '../common/exceptions/domain.exception';
+import { getCorrelationId } from '../interceptors/correlation-id.context';
+
+const GENERIC_SERVER_ERROR_MESSAGE = 'Internal server error';
+
+@Catch()
+export class HttpExceptionFilter implements ExceptionFilter {
+  constructor(
+    @Inject(WINSTON_MODULE_NEST_PROVIDER) private readonly logger: LoggerService,
+  ) {}
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const ctx = host.switchToHttp();
+    const response = ctx.getResponse<Response>();
+    const request = ctx.getRequest<Request>();
+    const isProduction = process.env.NODE_ENV === 'production';
+
+    const { statusCode, error, message } = this.resolve(exception, isProduction);
+
+    const envelope = {
+      statusCode,
+      error,
+      message,
+      path: request.originalUrl,
+      timestamp: new Date().toISOString(),
+      correlationId: getCorrelationId() ?? 'unknown',
+    };
+
+    if (statusCode >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      this.logger.error(
+        `Unhandled exception: ${exception instanceof Error ? exception.stack : String(exception)}`,
+        undefined,
+        'ExceptionFilter',
+      );
+    } else {
+      this.logger.warn(`${statusCode} ${error}: ${JSON.stringify(message)}`, 'ExceptionFilter');
+    }
+
+    response.status(statusCode).json(envelope);
+  }
+
+  private resolve(
+    exception: unknown,
+    isProduction: boolean,
+  ): { statusCode: number; error: string; message: string | string[] } {
+    if (exception instanceof DomainException) {
+      return {
+        statusCode: exception.httpStatus,
+        error: HttpStatus[exception.httpStatus] ?? 'Error',
+        message: exception.message,
+      };
+    }
+
+    if (exception instanceof HttpException) {
+      const status = exception.getStatus();
+      const body = exception.getResponse();
+      const message =
+        typeof body === 'string'
+          ? body
+          : ((body as { message?: string | string[] }).message ?? exception.message);
+      return {
+        statusCode: status,
+        error: HttpStatus[status] ?? 'Error',
+        message,
+      };
+    }
+
+    return {
+      statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+      error: 'Internal Server Error',
+      message: isProduction
+        ? GENERIC_SERVER_ERROR_MESSAGE
+        : exception instanceof Error
+          ? exception.message
+          : 'Unknown error',
+    };
+  }
+}
