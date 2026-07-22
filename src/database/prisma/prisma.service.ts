@@ -5,6 +5,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
+import { AppConfigService } from '../../config/app-config.service';
 
 // Render instance count × this pool size must stay under Postgres
 // max_connections with headroom — see coding-standards.md / architecture.md §7.
@@ -19,16 +20,17 @@ export class PrismaService
 {
   private readonly logger = new Logger(PrismaService.name);
 
-  constructor() {
+  // `appConfig` is referenced (not `this.appConfig`) before `super()` — legal
+  // because constructor parameters are bound at call time, independent of
+  // `this`. Keeps DATABASE_URL access going through AppConfigService instead
+  // of `process.env` directly (coding-standards.md §7).
+  constructor(appConfig: AppConfigService) {
     super({
-      datasourceUrl: PrismaService.withPoolParams(process.env.DATABASE_URL),
+      datasourceUrl: PrismaService.withPoolParams(appConfig.databaseUrl),
     });
   }
 
-  private static withPoolParams(url: string | undefined): string {
-    if (!url) {
-      throw new Error('DATABASE_URL is not set');
-    }
+  private static withPoolParams(url: string): string {
     const withParams = new URL(url);
     withParams.searchParams.set('connection_limit', String(CONNECTION_LIMIT));
     withParams.searchParams.set('pool_timeout', String(POOL_TIMEOUT_SECONDS));

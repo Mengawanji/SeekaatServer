@@ -25,17 +25,22 @@ export class HttpExceptionFilter implements ExceptionFilter {
   constructor(
     @Inject(WINSTON_MODULE_NEST_PROVIDER)
     private readonly logger: LoggerService,
+    // Passed in explicitly from main.ts (via AppConfigService.isProduction)
+    // rather than read from process.env directly — coding-standards.md §7.
+    // Not injected via DI because this filter is constructed manually with
+    // `new HttpExceptionFilter(...)` in main.ts, before the request pipeline
+    // (and thus before any AppConfigService-based guard/interceptor) exists.
+    private readonly isProduction: boolean,
   ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
-    const isProduction = process.env.NODE_ENV === 'production';
 
     const { statusCode, error, message } = this.resolve(
       exception,
-      isProduction,
+      this.isProduction,
     );
 
     const envelope = {

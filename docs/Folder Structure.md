@@ -25,7 +25,9 @@ src/
 │   ├── config/                      # exchange/queue/binding name constants, DLQ config
 │   ├── producers/                   # thin wrappers modules use to publish events
 │   └── consumers/                   # cross-module consumers not owned by a single feature module
-├── interceptors/                    # logging/correlation-id, response transform
+├── interceptors/                    # logging interceptor, response transform; also houses the
+│                                    #   correlation-id middleware (Express middleware, not an
+│                                    #   interceptor — must run before guards, see coding-standards.md §6)
 ├── filters/                         # global exception filter (standard error envelope)
 ├── guards/                          # JwtAuthGuard, RolesGuard
 ├── decorators/                      # @Roles(), @CurrentUser(), @Public()

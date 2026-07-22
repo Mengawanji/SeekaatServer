@@ -50,7 +50,7 @@ These are mandatory, not stylistic suggestions. Code review should block on viol
 ## 6. Logging
 
 - **Winston**, structured JSON output, one logger instance injected via a custom `LoggerModule` (not `console.log` anywhere in application code).
-- Every request gets a **correlation ID** (generated in an interceptor if not present in an incoming `X-Correlation-Id` header), attached to all log lines for that request and included in the error envelope.
+- Every request gets a **correlation ID** (generated in Express middleware — not an interceptor — if not present in an incoming `X-Correlation-Id` header; middleware runs before guards, so even a request rejected by a guard still gets a correlation ID on its response and log lines), attached to all log lines for that request and included in the error envelope.
 - Log levels: `error` for unhandled exceptions and failed background jobs, `warn` for handled domain exceptions (4xx), `info` for meaningful state transitions (course published, purchase completed, escalation created), `debug` for anything else — `debug` must be disabled by default in production config.
 
 ## 7. Environment Validation
@@ -79,7 +79,7 @@ These are mandatory, not stylistic suggestions. Code review should block on viol
 ## 11. Health Checks & Graceful Shutdown
 
 - `@nestjs/terminus` provides `/health/live` (process is up) and `/health/ready` (DB, Redis, RabbitMQ connectivity all pass) — Render's health check config points at `/health/ready`.
-- `app.enableShutdownHooks()` is called in `main.ts`; `OnModuleDestroy` hooks close the Prisma pool, drain in-flight RabbitMQ consumers, and stop accepting new Socket.IO connections — in that order, Prisma last.
+- `app.enableShutdownHooks()` is called in `main.ts`; on shutdown, stop accepting new Socket.IO connections, then drain in-flight RabbitMQ consumers, then close the Prisma pool last — matching `architecture.md` §7.
 
 ## 12. Naming & Style
 

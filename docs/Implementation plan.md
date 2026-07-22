@@ -14,7 +14,7 @@ Nothing in Phase 1+ can be built correctly without this in place first.
 - [ ] `common/` — base exception classes, global response types
 - [ ] `filters/` — global exception filter, standard error envelope
 - [ ] `guards/` — `JwtAuthGuard`, `RolesGuard` (stubs; wired fully once `auth` exists)
-- [ ] `interceptors/` — correlation-ID interceptor, logging interceptor
+- [ ] `interceptors/` — logging interceptor; correlation-ID middleware (runs before guards, see `coding-standards.md` §6)
 - [ ] `decorators/` — `@Roles()`, `@CurrentUser()`, `@Public()`
 - [ ] Winston `LoggerModule`, global
 - [ ] `main.ts` — global `ValidationPipe`, Helmet, CORS, Swagger mount (`/api/docs`, prod-gated), `enableShutdownHooks()`

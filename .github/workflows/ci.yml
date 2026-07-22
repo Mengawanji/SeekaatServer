@@ -54,9 +54,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run test:cov
-      # Enforces the 80% application/services + domain/ coverage gate declared
-      # in coding-standards.md §9 / module-checklist.md once those directories
-      # exist; harmless no-op while Phase 0 has none yet.
+      - name: Enforce 80% coverage gate on application/services + domain/
+        run: ./scripts/check-coverage-gate.sh
 
   integration-test:
     needs: lint

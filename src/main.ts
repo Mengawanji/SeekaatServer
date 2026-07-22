@@ -39,7 +39,7 @@ async function bootstrap() {
     }),
   );
 
-  app.useGlobalFilters(new HttpExceptionFilter(logger));
+  app.useGlobalFilters(new HttpExceptionFilter(logger, appConfig.isProduction));
   app.useGlobalInterceptors(new LoggingInterceptor(logger));
 
   if (appConfig.swaggerEnabled && !appConfig.isProduction) {
@@ -55,6 +55,14 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, document);
   }
 
+  // Required teardown order is WS connections stop → RabbitMQ consumers drain
+  // → Prisma pool closes last (architecture.md §7 / coding-standards.md §11).
+  // Nest calls OnModuleDestroy in the reverse order modules were initialized;
+  // since PrismaModule/RedisModule are @Global() and therefore initialized
+  // before every feature module that depends on them, they are torn down
+  // last automatically. No explicit ordering code is needed today (only
+  // Prisma/Redis have shutdown hooks) — this comment is the contract future
+  // RabbitMQ-consumer/Socket.IO-gateway modules must not violate.
   app.enableShutdownHooks();
 
   await app.listen(appConfig.port);

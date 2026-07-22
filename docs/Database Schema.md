@@ -643,7 +643,10 @@ model KnowledgeChunk {
   sourceId    String // Lesson.id (content chunk) or Escalation.id (accepted instructor answer)
   chunkText   String
   chunkIndex  Int // ordering within the source document
-  embedding   Unsupported("vector(3072)")?
+  // Stored as halfvec, not vector: pgvector's HNSW index caps out at 2000 dims
+  // for `vector` but supports up to 4000 for `halfvec` (half-precision floats) —
+  // 3072 dims only fits an indexable column as halfvec. See §1 above.
+  embedding   Unsupported("halfvec(3072)")?
   createdAt   DateTime            @default(now())
 
   @@index([lessonId])

@@ -68,7 +68,7 @@ Copy the specific exit criterion from `implementation-plan.md` for this module h
 - [ ] Helmet applied globally
 - [ ] CORS allowlist configured (no wildcard origin in production), `credentials: true`
 - [ ] `@nestjs/throttler` backed by Redis storage, tiered correctly
-- [ ] Correlation-ID interceptor present on every request/response and in every log line
+- [ ] Correlation-ID middleware present on every request/response and in every log line
 - [ ] Winston structured JSON logging, no `console.log` in application code
 
 ### Observability & Reliability
