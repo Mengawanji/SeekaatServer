@@ -16,6 +16,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { CorrelationIdMiddleware } from './interceptors/correlation-id.middleware';
 import { AuthModule } from './modules/auth/auth.module';
+import { UsersModule } from './modules/users/users.module';
 
 @Module({
   imports: [
@@ -43,17 +44,36 @@ import { AuthModule } from './modules/auth/auth.module';
       }),
     }),
     ThrottlerModule.forRootAsync({
-      inject: [REDIS_CLIENT],
-      useFactory: (redis: Redis) => ({
+      imports: [AppConfigModule],
+      inject: [REDIS_CLIENT, AppConfigService],
+      // `NODE_ENV=test` relaxes both tiers: e2e suites share one
+      // Redis-backed counter (per throttler name) across every spec file
+      // hitting the same routes from the same test IP, which would
+      // otherwise 429 well before any individual test's own request volume
+      // is a concern. Production/development keep the real
+      // brute-force-protection limits (coding-standards.md §5). Note:
+      // per-route `@Throttle()` overrides (e.g. AUTH_THROTTLE) take
+      // precedence over this default and must apply the same relaxation
+      // themselves — see auth.constants.ts.
+      useFactory: (redis: Redis, appConfig: AppConfigService) => ({
         throttlers: [
-          { name: 'default', ttl: 60_000, limit: 100 },
-          { name: 'strict', ttl: 60_000, limit: 10 },
+          {
+            name: 'default',
+            ttl: 60_000,
+            limit: appConfig.nodeEnv === 'test' ? 10_000 : 100,
+          },
+          {
+            name: 'strict',
+            ttl: 60_000,
+            limit: appConfig.nodeEnv === 'test' ? 10_000 : 10,
+          },
         ],
         storage: new ThrottlerStorageRedisService(redis),
       }),
     }),
     HealthModule,
     AuthModule,
+    UsersModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

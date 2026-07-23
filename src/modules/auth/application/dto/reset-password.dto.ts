@@ -6,7 +6,10 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { PASSWORD_POLICY, PASSWORD_POLICY_MESSAGE } from './register.dto';
+import {
+  PASSWORD_POLICY,
+  PASSWORD_POLICY_MESSAGE,
+} from '../../../../common/constants/password-policy.constant';
 
 export class ResetPasswordDto {
   @ApiProperty()

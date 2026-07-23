@@ -6,10 +6,10 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-
-const PASSWORD_POLICY = /^(?=.*[A-Za-z])(?=.*\d).+$/;
-const PASSWORD_POLICY_MESSAGE =
-  'password must contain at least one letter and one number';
+import {
+  PASSWORD_POLICY,
+  PASSWORD_POLICY_MESSAGE,
+} from '../../../../common/constants/password-policy.constant';
 
 export class RegisterDto {
   @ApiProperty({ example: 'student@example.com' })
@@ -35,5 +35,3 @@ export class RegisterDto {
   @MaxLength(100)
   lastName: string;
 }
-
-export { PASSWORD_POLICY, PASSWORD_POLICY_MESSAGE };
