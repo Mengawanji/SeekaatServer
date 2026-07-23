@@ -25,7 +25,9 @@ import { LessonsModule } from './modules/lessons/lessons.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { StudentsModule } from './modules/students/students.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { ChatModule } from './modules/chat/chat.module';
 import { CertificateIssuanceSweepModule } from './jobs/certificate-issuance/certificate-issuance-sweep.module';
+import { EscalationSweepModule } from './jobs/escalation-sweep/escalation-sweep.module';
 
 @Module({
   imports: [
@@ -80,10 +82,10 @@ import { CertificateIssuanceSweepModule } from './jobs/certificate-issuance/cert
         storage: new ThrottlerStorageRedisService(redis),
       }),
     }),
-    // Powers `@Cron()` in jobs/certificate-issuance's safety-net sweep
-    // (folder-structure.md). No other job in this codebase uses it yet —
-    // `jobs/escalation-sweep`/`jobs/embedding-worker` (Phases 9-10) aren't
-    // built, and `jobs/transcode-worker` is purely RabbitMQ-consumer-driven.
+    // Powers `@Cron()` in jobs/certificate-issuance's and (as of Phase 9)
+    // jobs/escalation-sweep's safety-net sweeps (folder-structure.md).
+    // `jobs/embedding-worker` (Phase 10) isn't built yet, and
+    // `jobs/transcode-worker` is purely RabbitMQ-consumer-driven.
     ScheduleModule.forRoot(),
     HealthModule,
     AuthModule,
@@ -94,7 +96,9 @@ import { CertificateIssuanceSweepModule } from './jobs/certificate-issuance/cert
     UploadsModule,
     StudentsModule,
     PaymentsModule,
+    ChatModule,
     CertificateIssuanceSweepModule,
+    EscalationSweepModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

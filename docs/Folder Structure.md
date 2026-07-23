@@ -32,6 +32,12 @@ src/
 ├── guards/                          # JwtAuthGuard, RolesGuard
 ├── decorators/                      # @Roles(), @CurrentUser(), @Public()
 ├── utils/                           # pure helper functions (hashing, slugify, nanoid wrapper, etc.)
+├── websocket/                       # RedisIoAdapter (main.ts) — added during Phase 9 (`chat`); not in the
+│                                    #   original tree. Cross-cutting Socket.IO/Redis-adapter bootstrap
+│                                    #   infra used only by main.ts, the same kind of addition as
+│                                    #   `health/`/`database/redis/` in Phase 0 (see rule 6 below) — it
+│                                    #   isn't owned by `chat` itself since any future WS gateway
+│                                    #   (`notifications`, Phase 11) reuses the same adapter.
 └── modules/
     ├── auth/
     ├── users/
