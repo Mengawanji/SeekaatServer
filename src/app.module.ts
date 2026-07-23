@@ -18,6 +18,7 @@ import { CorrelationIdMiddleware } from './interceptors/correlation-id.middlewar
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { InstructorsModule } from './modules/instructors/instructors.module';
+import { CoursesModule } from './modules/courses/courses.module';
 
 @Module({
   imports: [
@@ -76,6 +77,7 @@ import { InstructorsModule } from './modules/instructors/instructors.module';
     AuthModule,
     UsersModule,
     InstructorsModule,
+    CoursesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

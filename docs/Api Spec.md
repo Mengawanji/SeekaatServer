@@ -82,7 +82,7 @@ All REST endpoints are versioned under `/api/v1`. This document is the contract 
 | PATCH | `/courses/:id` | 🔒🎓 | Ownership-checked; blocked once `IN_REVIEW` until reviewed |
 | POST | `/courses/:id/submit-for-review` | 🔒🎓 | `DRAFT → IN_REVIEW`; requires ≥1 section with ≥1 lesson |
 | PATCH | `/courses/:id/approve` | 🔒👑 | `IN_REVIEW → PUBLISHED`, `AuditLog` (`COURSE_APPROVED`), publishes `CoursePublishDecidedEvent` |
-| PATCH | `/courses/:id/reject` | 🔒👑 | `IN_REVIEW → DRAFT`, body: `{ reason }`, `AuditLog` (`COURSE_REJECTED`) |
+| PATCH | `/courses/:id/reject` | 🔒👑 | `IN_REVIEW → DRAFT`, body: `{ reason }`, `AuditLog` (`COURSE_REJECTED`), publishes `CoursePublishDecidedEvent` |
 | PATCH | `/courses/:id/archive` | 🔒🎓 / 🔒👑 | `PUBLISHED → ARCHIVED` |
 | GET | `/courses/:id/reviews` `[cursor]` | 🌐 | |
 | POST | `/courses/:id/reviews` | 🔒 | Only if caller has a completed `Purchase`/active `Enrollment` for this course |

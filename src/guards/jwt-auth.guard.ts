@@ -10,6 +10,7 @@ import { Request } from 'express';
 import { AppConfigService } from '../config/app-config.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { JwtPayload } from '../common/types/jwt-payload.type';
+import { extractBearerToken } from '../utils/extract-bearer-token.util';
 
 /**
  * Verifies the access token from the `Authorization: Bearer` header.
@@ -35,7 +36,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<Request>();
-    const token = this.extractToken(request);
+    const token = extractBearerToken(request);
     if (!token) {
       throw new UnauthorizedException('Missing access token');
     }
@@ -49,10 +50,5 @@ export class JwtAuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('Invalid or expired access token');
     }
-  }
-
-  private extractToken(request: Request): string | undefined {
-    const [type, token] = request.headers.authorization?.split(' ') ?? [];
-    return type === 'Bearer' ? token : undefined;
   }
 }
