@@ -67,7 +67,7 @@ All REST endpoints are versioned under `/api/v1`. This document is the contract 
 | POST | `/instructors/apply` | 🔒 | Student uploads credentials, creates `InstructorProfile(status=PENDING)` |
 | GET | `/instructors/applications` `[offset]` | 🔒👑 | Filter by status |
 | PATCH | `/instructors/applications/:id/approve` | 🔒👑 | Sets role=INSTRUCTOR, `AuditLog` (`INSTRUCTOR_APPROVED`), publishes `InstructorApprovalDecidedEvent` |
-| PATCH | `/instructors/applications/:id/reject` | 🔒👑 | Body: `{ reason }`, `AuditLog` (`INSTRUCTOR_REJECTED`) |
+| PATCH | `/instructors/applications/:id/reject` | 🔒👑 | Body: `{ reason }`, `AuditLog` (`INSTRUCTOR_REJECTED`), publishes `InstructorApprovalDecidedEvent` |
 | GET | `/instructors/me/analytics` | 🔒🎓 | Enrollment counts, completion rate, revenue, escalation volume — read model query |
 
 ## `courses` (includes Category, Section-parent, Review)

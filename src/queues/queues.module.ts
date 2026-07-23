@@ -7,6 +7,7 @@ import {
   EVENTS_DEAD_LETTER_QUEUE,
   EVENTS_EXCHANGE,
 } from './config/rabbitmq.constants';
+import { EventPublisherService } from './producers/event-publisher.service';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import {
       }),
     }),
   ],
-  exports: [RabbitMQModule],
+  providers: [EventPublisherService],
+  exports: [RabbitMQModule, EventPublisherService],
 })
 export class QueuesModule {}

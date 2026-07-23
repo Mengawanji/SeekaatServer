@@ -17,6 +17,7 @@ import { RolesGuard } from './guards/roles.guard';
 import { CorrelationIdMiddleware } from './interceptors/correlation-id.middleware';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
+import { InstructorsModule } from './modules/instructors/instructors.module';
 
 @Module({
   imports: [
@@ -74,6 +75,7 @@ import { UsersModule } from './modules/users/users.module';
     HealthModule,
     AuthModule,
     UsersModule,
+    InstructorsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

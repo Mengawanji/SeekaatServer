@@ -47,7 +47,7 @@ These are NOT NestJS module imports. They are the mechanism by which bounded con
 | `EscalationCreatedEvent` | `chat` | `notifications` | Notifies the course's instructor |
 | `EscalationAnsweredEvent` | `chat` | `ai` → `notifications` | Embeds instructor answer into KB; notifies student |
 | `EscalationExpiredEvent` | `chat` (via `jobs/escalation-sweep`) | `notifications` | Notifies student that no answer arrived within 7 days |
-| `InstructorApprovalDecidedEvent` | `admin` | `notifications` | Notifies applicant of approve/reject decision |
+| `InstructorApprovalDecidedEvent` | `instructors` | `notifications` | Notifies applicant of approve/reject decision |
 | `CoursePublishDecidedEvent` | `admin` | `notifications` → `ai` | Notifies instructor; on first publish, bulk-embeds all lessons |
 | `RefundDecidedEvent` | `admin` | `payments` → `notifications` | Executes the Stripe refund call; notifies student |
 
@@ -56,6 +56,7 @@ These are NOT NestJS module imports. They are the mechanism by which bounded con
 - **`ai` has zero module dependencies** so it can be tested, scaled, or even replaced (different LLM provider) in complete isolation from conversation/chat concerns.
 - **`notifications` is a pure sink** — every other module can safely publish to it without creating a cycle, because it never publishes anything back or imports anything itself.
 - **`admin` is the one module allowed to depend on many others**, because it is explicitly a thin composition root with no domain logic or owned persistence of its own — it delegates to existing application services and adds audit logging around the call. It must never grow its own business rules; if it starts to, that logic belongs in the owning module instead.
+- **Correction found during Phase 3 (`instructors`) implementation**: this table originally attributed `InstructorApprovalDecidedEvent` to `admin`. Since `admin` (Phase 12) owns no persistence and only composes other modules' application services, the module actually holding the `InstructorProfile` state transition — `instructors` — is the one that publishes the event, in the same application-service call that performs the approve/reject write. `admin`'s future `AdminOrchestrationService` will call into `instructors`' existing approve/reject service rather than re-publish the event itself.
 - **`payments` never imports `students`** even though a completed purchase must create an enrollment — this is the clearest example of the event-driven boundary doing real decoupling work: Commerce and Learning are genuinely separate bounded contexts that only touch via `PurchaseCompletedEvent`.
 
 ## Build Order (derived directly from this graph)
