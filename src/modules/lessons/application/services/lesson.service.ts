@@ -11,7 +11,7 @@ import {
 import {
   type IAssetUrlSigner,
   ASSET_URL_SIGNER,
-} from '../../infrastructure/external/cloudfront/asset-url-signer.interface';
+} from '../../../uploads/infrastructure/external/cloudfront/asset-url-signer.interface';
 import { SectionNotFoundException } from '../../domain/exceptions/section-not-found.exception';
 import { LessonNotFoundException } from '../../domain/exceptions/lesson-not-found.exception';
 import { LessonAccessDeniedException } from '../../domain/exceptions/lesson-access-denied.exception';

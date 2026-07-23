@@ -86,16 +86,24 @@ export class AppConfigService {
 
   get aws() {
     return {
-      region: this.configService.get<string>('AWS_REGION', ''),
-      accessKeyId: this.configService.get<string>('AWS_ACCESS_KEY_ID', ''),
-      secretAccessKey: this.configService.get<string>(
-        'AWS_SECRET_ACCESS_KEY',
-        '',
-      ),
-      s3Bucket: this.configService.get<string>('AWS_S3_BUCKET', ''),
+      region: this.getOrThrow<string>('AWS_REGION'),
+      accessKeyId: this.getOrThrow<string>('AWS_ACCESS_KEY_ID'),
+      secretAccessKey: this.getOrThrow<string>('AWS_SECRET_ACCESS_KEY'),
+      s3Bucket: this.getOrThrow<string>('AWS_S3_BUCKET'),
+      // LocalStack override for dev/test only — empty means "use real AWS".
+      s3Endpoint: this.configService.get<string>('AWS_S3_ENDPOINT', ''),
       cloudFrontDomain: this.getOrThrow<string>('CLOUDFRONT_DOMAIN'),
       cloudFrontKeyPairId: this.getOrThrow<string>('CLOUDFRONT_KEY_PAIR_ID'),
       cloudFrontPrivateKey: this.getOrThrow<string>('CLOUDFRONT_PRIVATE_KEY'),
+    };
+  }
+
+  get transcode() {
+    return {
+      maxAttempts: this.getOrThrow<number>('TRANSCODE_MAX_ATTEMPTS'),
+      retryBaseDelayMs: this.getOrThrow<number>(
+        'TRANSCODE_RETRY_BASE_DELAY_MS',
+      ),
     };
   }
 

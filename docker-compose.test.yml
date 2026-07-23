@@ -42,3 +42,20 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # LocalStack-simulated S3 for `uploads`' integration tests (implementation-plan.md
+  # Phase 6 exit criteria explicitly allows "a real (or LocalStack-simulated) S3 bucket").
+  # The test bucket itself is created by the test suite's own setup (S3 `CreateBucketCommand`),
+  # not here, so it works identically in CI and local runs.
+  localstack:
+    image: localstack/localstack:3
+    environment:
+      SERVICES: s3
+      DEFAULT_REGION: us-east-1
+    ports:
+      - '${TEST_LOCALSTACK_PORT:-4566}:4566'
+    healthcheck:
+      test: ['CMD', 'curl', '-sf', 'http://localhost:4566/_localstack/health']
+      interval: 5s
+      timeout: 5s
+      retries: 20

@@ -81,6 +81,14 @@ jobs:
       SMTP_FROM: 'SEEKAAT <noreply@seekaat.dev>'
       CLOUDFRONT_DOMAIN: d123456789.cloudfront.net
       CLOUDFRONT_KEY_PAIR_ID: K2TESTKEYPAIRIDCI
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_S3_BUCKET: seekaat-test
+      AWS_S3_ENDPOINT: http://localhost:4566
+      # Fast bounded-retry settings so the deliberate-failure/DLQ e2e test doesn't wait on real backoff delays.
+      TRANSCODE_MAX_ATTEMPTS: '2'
+      TRANSCODE_RETRY_BASE_DELAY_MS: '200'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

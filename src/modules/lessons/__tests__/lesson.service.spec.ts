@@ -2,7 +2,7 @@ import { Role } from '@prisma/client';
 import { LessonService } from '../application/services/lesson.service';
 import { ILessonRepository } from '../domain/repositories/lesson.repository.interface';
 import { ISectionRepository } from '../domain/repositories/section.repository.interface';
-import { IAssetUrlSigner } from '../infrastructure/external/cloudfront/asset-url-signer.interface';
+import { IAssetUrlSigner } from '../../uploads/infrastructure/external/cloudfront/asset-url-signer.interface';
 import { EventPublisherService } from '../../../queues/producers/event-publisher.service';
 import { LessonContentUpdatedEvent } from '../domain/events/lesson-content-updated.event';
 import { SectionNotFoundException } from '../domain/exceptions/section-not-found.exception';

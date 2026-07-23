@@ -2,7 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import { Asset, AssetStatus, Lesson } from '@prisma/client';
 import { LessonResponseDto } from '../dto/lesson-response.dto';
 import { AssetResponseDto } from '../dto/asset-response.dto';
-import { IAssetUrlSigner } from '../../infrastructure/external/cloudfront/asset-url-signer.interface';
+import { IAssetUrlSigner } from '../../../uploads/infrastructure/external/cloudfront/asset-url-signer.interface';
 
 function toAssetResponseDto(
   asset: Asset,

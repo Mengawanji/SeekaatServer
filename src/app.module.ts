@@ -20,6 +20,7 @@ import { UsersModule } from './modules/users/users.module';
 import { InstructorsModule } from './modules/instructors/instructors.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
+import { UploadsModule } from './modules/uploads/uploads.module';
 
 @Module({
   imports: [
@@ -80,6 +81,7 @@ import { LessonsModule } from './modules/lessons/lessons.module';
     InstructorsModule,
     CoursesModule,
     LessonsModule,
+    UploadsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

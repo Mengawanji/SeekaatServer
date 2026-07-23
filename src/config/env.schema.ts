@@ -48,21 +48,27 @@ export const envValidationSchema = Joi.object({
   SMTP_PASSWORD: Joi.string().allow('').optional(),
   SMTP_FROM: Joi.string().required(),
 
-  // S3 (upload storage) isn't needed until `uploads` (Phase 6) implements
-  // presigned-URL issuance, so these stay optional for now.
-  AWS_REGION: Joi.string().allow('').optional(),
-  AWS_ACCESS_KEY_ID: Joi.string().allow('').optional(),
-  AWS_SECRET_ACCESS_KEY: Joi.string().allow('').optional(),
-  AWS_S3_BUCKET: Joi.string().allow('').optional(),
+  // S3 (upload storage) is required starting Phase 6: `uploads` issues
+  // presigned PUT URLs and its transcode worker reads/writes objects.
+  AWS_REGION: Joi.string().required(),
+  AWS_ACCESS_KEY_ID: Joi.string().required(),
+  AWS_SECRET_ACCESS_KEY: Joi.string().required(),
+  AWS_S3_BUCKET: Joi.string().required(),
+  // LocalStack/dev-only S3 endpoint override (e.g. http://localhost:4566).
+  // Left unset in production so the AWS SDK talks to real S3.
+  AWS_S3_ENDPOINT: Joi.string().uri().allow('').optional(),
 
-  // CloudFront (asset delivery) is required starting Phase 5: `lessons`'
-  // `GET /lessons/:id` signs playback URLs for a lesson's assets. This
-  // signing capability is placed in `lessons` only as an interim measure —
-  // dependency-graph.md's intended owner is `uploads` (Phase 6), which will
-  // export it and `lessons` will switch to importing it then.
+  // CloudFront (asset delivery), owned by `uploads` (Phase 6), which
+  // exports the signing capability for `lessons`' `GET /lessons/:id` to use.
   CLOUDFRONT_DOMAIN: Joi.string().required(),
   CLOUDFRONT_KEY_PAIR_ID: Joi.string().required(),
   CLOUDFRONT_PRIVATE_KEY: Joi.string().required(),
+
+  // Bounded exponential-backoff retry for the transcode worker
+  // (architecture.md §7). Defaults are sane for production; integration
+  // tests override them to keep the deliberate-failure/DLQ test fast.
+  TRANSCODE_MAX_ATTEMPTS: Joi.number().integer().min(1).default(3),
+  TRANSCODE_RETRY_BASE_DELAY_MS: Joi.number().integer().min(1).default(2000),
 
   OPENAI_API_KEY: Joi.string().allow('').optional(),
 
