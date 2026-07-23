@@ -14,6 +14,13 @@ export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
+    // See `JwtAuthGuard`'s identical clause: also registered globally, also
+    // reached by non-HTTP entry points (e.g. RabbitMQ `@RabbitSubscribe`
+    // handlers) that carry no `@Roles()`-checkable request.
+    if (context.getType() !== 'http') {
+      return true;
+    }
+
     const requiredRoles = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, [
       context.getHandler(),
       context.getClass(),

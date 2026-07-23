@@ -72,6 +72,9 @@ export const envValidationSchema = Joi.object({
 
   OPENAI_API_KEY: Joi.string().allow('').optional(),
 
-  STRIPE_SECRET_KEY: Joi.string().allow('').optional(),
-  STRIPE_WEBHOOK_SECRET: Joi.string().allow('').optional(),
+  // Stripe (checkout + refunds), owned by `payments` (Phase 8) — required
+  // starting this phase, matching the "tighten to .required() in the same PR
+  // that builds the module depending on them" convention above.
+  STRIPE_SECRET_KEY: Joi.string().required(),
+  STRIPE_WEBHOOK_SECRET: Joi.string().required(),
 });

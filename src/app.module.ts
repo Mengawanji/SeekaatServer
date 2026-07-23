@@ -2,7 +2,7 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { WinstonModule } from 'nest-winston';
 import Redis from 'ioredis';
@@ -15,6 +15,7 @@ import { REDIS_CLIENT } from './database/redis/redis.constants';
 import { HealthModule } from './health/health.module';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
+import { AppThrottlerGuard } from './guards/app-throttler.guard';
 import { CorrelationIdMiddleware } from './interceptors/correlation-id.middleware';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
@@ -23,6 +24,7 @@ import { CoursesModule } from './modules/courses/courses.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { StudentsModule } from './modules/students/students.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { CertificateIssuanceSweepModule } from './jobs/certificate-issuance/certificate-issuance-sweep.module';
 
 @Module({
@@ -91,12 +93,13 @@ import { CertificateIssuanceSweepModule } from './jobs/certificate-issuance/cert
     LessonsModule,
     UploadsModule,
     StudentsModule,
+    PaymentsModule,
     CertificateIssuanceSweepModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
   ],
 })
 export class AppModule implements NestModule {

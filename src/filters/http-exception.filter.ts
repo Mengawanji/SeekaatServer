@@ -34,6 +34,23 @@ export class HttpExceptionFilter implements ExceptionFilter {
   ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
+    if (host.getType() !== 'http') {
+      // `@Catch()` with no args + `useGlobalFilters()` also reaches non-HTTP
+      // entry points — notably `@golevelup/nestjs-rabbitmq`'s
+      // `@RabbitSubscribe` message handlers (e.g. `students`'
+      // `PurchaseCompletedConsumer`, run in-process per coding-standards.md
+      // §10) — which have no HTTP response to write. There's nothing to send
+      // a status/JSON envelope to; log it and let the RabbitMQ client
+      // library's own nack/retry handling (already logging "Error processing
+      // message on handler [...]") take over.
+      this.logger.error(
+        `Unhandled exception in non-HTTP context: ${exception instanceof Error ? exception.stack : String(exception)}`,
+        undefined,
+        'ExceptionFilter',
+      );
+      return;
+    }
+
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();

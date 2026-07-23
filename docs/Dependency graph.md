@@ -51,7 +51,7 @@ These are NOT NestJS module imports. They are the mechanism by which bounded con
 | `EscalationExpiredEvent` | `chat` (via `jobs/escalation-sweep`) | `notifications` | Notifies student that no answer arrived within 7 days |
 | `InstructorApprovalDecidedEvent` | `instructors` | `notifications` | Notifies applicant of approve/reject decision |
 | `CoursePublishDecidedEvent` | `courses` | `notifications` → `ai` | Notifies instructor; on first publish, bulk-embeds all lessons |
-| `RefundDecidedEvent` | `admin` | `payments` → `notifications` | Executes the Stripe refund call; notifies student |
+| `RefundDecidedEvent` | `payments` | `notifications` | Notifies student of the approve/reject decision |
 
 ## Why This Shape
 
@@ -60,6 +60,7 @@ These are NOT NestJS module imports. They are the mechanism by which bounded con
 - **`admin` is the one module allowed to depend on many others**, because it is explicitly a thin composition root with no domain logic or owned persistence of its own — it delegates to existing application services and adds audit logging around the call. It must never grow its own business rules; if it starts to, that logic belongs in the owning module instead.
 - **Correction found during Phase 3 (`instructors`) implementation**: this table originally attributed `InstructorApprovalDecidedEvent` to `admin`. Since `admin` (Phase 12) owns no persistence and only composes other modules' application services, the module actually holding the `InstructorProfile` state transition — `instructors` — is the one that publishes the event, in the same application-service call that performs the approve/reject write. `admin`'s future `AdminOrchestrationService` will call into `instructors`' existing approve/reject service rather than re-publish the event itself.
 - **Same correction applied during Phase 4 (`courses`) implementation**: this table originally attributed `CoursePublishDecidedEvent` to `admin` too, for the identical reason — `courses` owns the `Course` state transition and publishes the event itself from its approve/reject service.
+- **Same correction applied during Phase 8 (`payments`) implementation**: this table originally attributed `RefundDecidedEvent`'s publisher to `admin` *and* additionally listed `payments` as a consumer, implying the real Stripe refund call would run as a reaction to consuming the event. Since `payments` owns the `Refund`/`Purchase` state transition outright (and `admin` still owns no persistence), `payments`' own `PATCH /payments/refund-requests/:id/approve` handler executes the real Stripe refund call synchronously and publishes `RefundDecidedEvent` directly afterward — the same "owning module publishes, `admin` will later call into the existing service" shape as the two prior corrections above, not an event round-trip through `payments` itself.
 - **`payments` never imports `students`** even though a completed purchase must create an enrollment — this is the clearest example of the event-driven boundary doing real decoupling work: Commerce and Learning are genuinely separate bounded contexts that only touch via `PurchaseCompletedEvent`.
 
 ## Build Order (derived directly from this graph)

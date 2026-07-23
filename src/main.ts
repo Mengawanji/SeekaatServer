@@ -16,7 +16,16 @@ const API_PREFIX = 'api/v1';
 const HEALTH_ROUTES = ['health/live', 'health/ready'];
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  // `rawBody: true` attaches the unparsed request body as `req.rawBody`
+  // (Buffer) alongside the normal parsed `req.body`, for every request —
+  // needed by `POST /payments/webhooks/stripe` to verify the
+  // `stripe-signature` header against the exact bytes Stripe signed
+  // (architecture.md: Stripe webhook handler). Every other route ignores
+  // `req.rawBody` and works exactly as before.
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    rawBody: true,
+  });
 
   const logger = app.get<LoggerService>(WINSTON_MODULE_NEST_PROVIDER);
   app.useLogger(logger);

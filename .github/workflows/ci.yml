@@ -89,6 +89,11 @@ jobs:
       # Fast bounded-retry settings so the deliberate-failure/DLQ e2e test doesn't wait on real backoff delays.
       TRANSCODE_MAX_ATTEMPTS: '2'
       TRANSCODE_RETRY_BASE_DELAY_MS: '200'
+      # payments' e2e suite mocks the Stripe gateway (IPaymentGateway) rather
+      # than calling real Stripe, so these only need to be well-formed enough
+      # to pass env.schema.ts's boot-time validation.
+      STRIPE_SECRET_KEY: sk_test_ci-not-a-real-secret
+      STRIPE_WEBHOOK_SECRET: whsec_ci-not-a-real-secret
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

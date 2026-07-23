@@ -27,6 +27,20 @@ export class JwtAuthGuard implements CanActivate {
   ) {}
 
   canActivate(context: ExecutionContext): boolean {
+    // Registered globally via `APP_GUARD` (app.module.ts), so it also
+    // intercepts non-HTTP entry points Nest recognizes — notably
+    // `@golevelup/nestjs-rabbitmq`'s `@RabbitSubscribe` message handlers
+    // (e.g. `students`' `PurchaseCompletedConsumer`, in-process per
+    // coding-standards.md §10, not the separate worker process). Those have
+    // no HTTP request/`Authorization` header to check; the message already
+    // arrived over our own trusted RabbitMQ broker, not from an external
+    // client, so it's treated the same as a `@Public()` HTTP route.
+    // `LoggingInterceptor` already establishes this exact `getType()` guard
+    // clause for the identical reason.
+    if (context.getType() !== 'http') {
+      return true;
+    }
+
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),

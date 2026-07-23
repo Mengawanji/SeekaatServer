@@ -113,11 +113,8 @@ export class AppConfigService {
 
   get stripe() {
     return {
-      secretKey: this.configService.get<string>('STRIPE_SECRET_KEY', ''),
-      webhookSecret: this.configService.get<string>(
-        'STRIPE_WEBHOOK_SECRET',
-        '',
-      ),
+      secretKey: this.getOrThrow<string>('STRIPE_SECRET_KEY'),
+      webhookSecret: this.getOrThrow<string>('STRIPE_WEBHOOK_SECRET'),
     };
   }
 }

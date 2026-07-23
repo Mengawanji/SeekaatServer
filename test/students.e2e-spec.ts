@@ -242,7 +242,7 @@ describe('Students (e2e)', () => {
       expect(body.meta.total).toBe(1);
     });
 
-    it('does not leak another student\'s enrollments', async () => {
+    it("does not leak another student's enrollments", async () => {
       const studentA = await seedUser(Role.STUDENT);
       const studentB = await seedUser(Role.STUDENT);
       await seedEnrolledCourse(studentA.id, 1);
