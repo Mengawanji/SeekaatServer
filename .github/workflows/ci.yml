@@ -79,6 +79,8 @@ jobs:
       SMTP_PORT: '1025'
       SMTP_SECURE: 'false'
       SMTP_FROM: 'SEEKAAT <noreply@seekaat.dev>'
+      CLOUDFRONT_DOMAIN: d123456789.cloudfront.net
+      CLOUDFRONT_KEY_PAIR_ID: K2TESTKEYPAIRIDCI
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -88,6 +90,13 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
+      - name: Load throwaway CloudFront test private key (test/fixtures — not a real secret)
+        run: |
+          {
+            echo "CLOUDFRONT_PRIVATE_KEY<<EOF"
+            cat test/fixtures/cloudfront-test-private-key.pem
+            echo "EOF"
+          } >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - name: Start test infrastructure (docker-compose.test.yml)
         run: docker compose -f docker-compose.test.yml up -d --wait

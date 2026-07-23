@@ -93,15 +93,9 @@ export class AppConfigService {
         '',
       ),
       s3Bucket: this.configService.get<string>('AWS_S3_BUCKET', ''),
-      cloudFrontDomain: this.configService.get<string>('CLOUDFRONT_DOMAIN', ''),
-      cloudFrontKeyPairId: this.configService.get<string>(
-        'CLOUDFRONT_KEY_PAIR_ID',
-        '',
-      ),
-      cloudFrontPrivateKey: this.configService.get<string>(
-        'CLOUDFRONT_PRIVATE_KEY',
-        '',
-      ),
+      cloudFrontDomain: this.getOrThrow<string>('CLOUDFRONT_DOMAIN'),
+      cloudFrontKeyPairId: this.getOrThrow<string>('CLOUDFRONT_KEY_PAIR_ID'),
+      cloudFrontPrivateKey: this.getOrThrow<string>('CLOUDFRONT_PRIVATE_KEY'),
     };
   }
 

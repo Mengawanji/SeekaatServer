@@ -48,13 +48,21 @@ export const envValidationSchema = Joi.object({
   SMTP_PASSWORD: Joi.string().allow('').optional(),
   SMTP_FROM: Joi.string().required(),
 
+  // S3 (upload storage) isn't needed until `uploads` (Phase 6) implements
+  // presigned-URL issuance, so these stay optional for now.
   AWS_REGION: Joi.string().allow('').optional(),
   AWS_ACCESS_KEY_ID: Joi.string().allow('').optional(),
   AWS_SECRET_ACCESS_KEY: Joi.string().allow('').optional(),
   AWS_S3_BUCKET: Joi.string().allow('').optional(),
-  CLOUDFRONT_DOMAIN: Joi.string().allow('').optional(),
-  CLOUDFRONT_KEY_PAIR_ID: Joi.string().allow('').optional(),
-  CLOUDFRONT_PRIVATE_KEY: Joi.string().allow('').optional(),
+
+  // CloudFront (asset delivery) is required starting Phase 5: `lessons`'
+  // `GET /lessons/:id` signs playback URLs for a lesson's assets. This
+  // signing capability is placed in `lessons` only as an interim measure —
+  // dependency-graph.md's intended owner is `uploads` (Phase 6), which will
+  // export it and `lessons` will switch to importing it then.
+  CLOUDFRONT_DOMAIN: Joi.string().required(),
+  CLOUDFRONT_KEY_PAIR_ID: Joi.string().required(),
+  CLOUDFRONT_PRIVATE_KEY: Joi.string().required(),
 
   OPENAI_API_KEY: Joi.string().allow('').optional(),
 

@@ -35,6 +35,8 @@ admin ──────► users, instructors, courses, chat, payments
 
 Read `A ──► B` as "A imports/depends on B". Note `ai` and `notifications` have **zero** direct module dependencies — everything they need arrives as an event payload. This is intentional and must be preserved: if a future feature seems to require `ai` to import `lessons` or `chat` to import `ai`'s internals, stop and reconsider — route it through an event instead.
 
+- **Interim placement found during Phase 5 (`lessons`) implementation**: `lessons ────► uploads` is listed above because `GET /lessons/:id` needs CloudFront signed asset URLs, which `uploads` (Phase 6) is meant to own (it exports `AssetService`). Since `uploads` doesn't exist yet and the phases can't be reordered, the signing implementation (`IAssetUrlSigner`/`CloudFrontAssetUrlSigner`, using the AWS/CloudFront config scaffolded in Phase 0) was built directly inside `lessons/infrastructure/external/cloudfront/` instead, with no literal `imports: [UploadsModule]`. When `uploads` is built, this signer should be relocated there and exported, with `lessons` switched to depending on it for real — matching the same "each module reads/derives what it needs directly, ahead of the module that will eventually own it" pattern already used for `instructors`' analytics (Phase 3) and `courses`' submit-for-review/review-eligibility checks (Phase 4).
+
 ## Event-Driven Edges (RabbitMQ)
 
 These are NOT NestJS module imports. They are the mechanism by which bounded contexts stay decoupled while still reacting to each other.
