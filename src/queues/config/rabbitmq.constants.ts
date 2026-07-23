@@ -26,3 +26,18 @@ export const TRANSCODE_ROUTING_KEY = 'asset.transcode.requested';
 export const TRANSCODE_QUEUE = 'seekaat.uploads.transcode';
 export const TRANSCODE_RETRY_ROUTING_KEY = 'asset.transcode.retry';
 export const TRANSCODE_RETRY_QUEUE = 'seekaat.uploads.transcode.retry';
+
+/**
+ * Consumed by `students` (Phase 7) to create an `Enrollment` linked to the
+ * completed `Purchase` (dependency-graph.md's event table). Stubbed ahead of
+ * the real producer: `payments` (Phase 8) doesn't exist yet, so no module
+ * publishes this routing key today — implementation-plan.md's Phase 7 note
+ * explicitly calls for stubbing the contract now and wiring the real
+ * producer later. A plain `@RabbitSubscribe({ queue: ... })` (no bounded
+ * retry/DLQ machinery, unlike transcode) is sufficient here: the handler is
+ * a single idempotent DB write (guarded by `Enrollment.purchaseId`'s unique
+ * constraint), not a multi-step external-I/O pipeline prone to transient
+ * failure.
+ */
+export const PURCHASE_COMPLETED_ROUTING_KEY = 'purchase.completed';
+export const PURCHASE_COMPLETED_QUEUE = 'seekaat.students.purchase-completed';

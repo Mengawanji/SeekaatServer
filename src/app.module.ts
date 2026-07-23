@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { WinstonModule } from 'nest-winston';
@@ -21,6 +22,8 @@ import { InstructorsModule } from './modules/instructors/instructors.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
+import { StudentsModule } from './modules/students/students.module';
+import { CertificateIssuanceSweepModule } from './jobs/certificate-issuance/certificate-issuance-sweep.module';
 
 @Module({
   imports: [
@@ -75,6 +78,11 @@ import { UploadsModule } from './modules/uploads/uploads.module';
         storage: new ThrottlerStorageRedisService(redis),
       }),
     }),
+    // Powers `@Cron()` in jobs/certificate-issuance's safety-net sweep
+    // (folder-structure.md). No other job in this codebase uses it yet —
+    // `jobs/escalation-sweep`/`jobs/embedding-worker` (Phases 9-10) aren't
+    // built, and `jobs/transcode-worker` is purely RabbitMQ-consumer-driven.
+    ScheduleModule.forRoot(),
     HealthModule,
     AuthModule,
     UsersModule,
@@ -82,6 +90,8 @@ import { UploadsModule } from './modules/uploads/uploads.module';
     CoursesModule,
     LessonsModule,
     UploadsModule,
+    StudentsModule,
+    CertificateIssuanceSweepModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

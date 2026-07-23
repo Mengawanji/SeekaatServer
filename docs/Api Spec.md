@@ -112,7 +112,7 @@ All REST endpoints are versioned under `/api/v1`. This document is the contract 
 | POST | `/enrollments/:id/notes` | 🔒 | |
 | GET | `/enrollments/:id/notes` `[cursor]` | 🔒 | |
 | GET | `/certificates/verify/:code` | 🌐 | Public verification, no auth |
-| GET | `/students/me/certificates` | 🔒 | |
+| GET | `/students/me/certificates` `[offset]` | 🔒 | **Pagination style added during Phase 7 implementation** — not specified in the original spec; `[offset]` was chosen to match its sibling `/students/me/enrollments`, and because coding-standards.md §3 requires every list endpoint to be bounded regardless |
 
 ## `uploads`
 
