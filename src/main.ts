@@ -4,6 +4,9 @@ import type { LoggerService } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- passport's CJS singleton export does not survive ESM-interop default/namespace imports here (`.initialize` resolves to undefined at runtime); `require()` is the only import style that preserves its prototype methods.
+import passport = require('passport');
 import { AppModule } from './app.module';
 import { AppConfigService } from './config/app-config.service';
 import { HttpExceptionFilter } from './filters/http-exception.filter';
@@ -25,6 +28,10 @@ async function bootstrap() {
   });
 
   app.use(helmet());
+  app.use(cookieParser());
+  // Stateless usage only (no passport.session()) — required for AuthGuard('google')'s
+  // req.login() call during the OAuth redirect/callback handshake.
+  app.use(passport.initialize());
   app.enableCors({
     origin: appConfig.corsOrigins,
     credentials: true,

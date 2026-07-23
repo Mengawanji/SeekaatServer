@@ -2,9 +2,10 @@ import * as Joi from 'joi';
 
 /**
  * Single source of truth for required/optional environment variables.
- * Modules not yet built (uploads, ai, payments, auth's Google OAuth) keep
- * their vars optional here — tighten to `.required()` in the same PR that
- * builds the module depending on them.
+ * Modules not yet built (uploads, ai, payments) keep their vars optional
+ * here — tighten to `.required()` in the same PR that builds the module
+ * depending on them. `auth` (Phase 1) requires Google OAuth, the frontend
+ * redirect URL, and SMTP — no longer optional.
  */
 export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string()
@@ -25,11 +26,27 @@ export const envValidationSchema = Joi.object({
 
   CORS_ORIGIN: Joi.string().required(),
 
+  // Frontend origin the auth module redirects browsers back to after the
+  // Google OAuth callback (see auth module's oauth-exchange flow).
+  FRONTEND_URL: Joi.string().uri().required(),
+
   SWAGGER_ENABLED: Joi.boolean().default(true),
 
-  GOOGLE_CLIENT_ID: Joi.string().allow('').optional(),
-  GOOGLE_CLIENT_SECRET: Joi.string().allow('').optional(),
-  GOOGLE_CALLBACK_URL: Joi.string().allow('').optional(),
+  GOOGLE_CLIENT_ID: Joi.string().required(),
+  GOOGLE_CLIENT_SECRET: Joi.string().required(),
+  GOOGLE_CALLBACK_URL: Joi.string().uri().required(),
+
+  // SMTP transactional email — owned directly by `auth` (verification +
+  // password reset emails), independent of the `notifications` module
+  // (Phase 11), which has no dependency edge to/from auth in
+  // dependency-graph.md. SMTP_USER/PASSWORD are optional to support
+  // unauthenticated local relays (e.g. a dev mailcatcher).
+  SMTP_HOST: Joi.string().required(),
+  SMTP_PORT: Joi.number().port().required(),
+  SMTP_SECURE: Joi.boolean().default(false),
+  SMTP_USER: Joi.string().allow('').optional(),
+  SMTP_PASSWORD: Joi.string().allow('').optional(),
+  SMTP_FROM: Joi.string().required(),
 
   AWS_REGION: Joi.string().allow('').optional(),
   AWS_ACCESS_KEY_ID: Joi.string().allow('').optional(),

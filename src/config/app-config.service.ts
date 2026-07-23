@@ -61,11 +61,26 @@ export class AppConfigService {
     return this.getOrThrow<boolean>('SWAGGER_ENABLED');
   }
 
+  get frontendUrl(): string {
+    return this.getOrThrow('FRONTEND_URL');
+  }
+
   get google() {
     return {
-      clientId: this.configService.get<string>('GOOGLE_CLIENT_ID', ''),
-      clientSecret: this.configService.get<string>('GOOGLE_CLIENT_SECRET', ''),
-      callbackUrl: this.configService.get<string>('GOOGLE_CALLBACK_URL', ''),
+      clientId: this.getOrThrow<string>('GOOGLE_CLIENT_ID'),
+      clientSecret: this.getOrThrow<string>('GOOGLE_CLIENT_SECRET'),
+      callbackUrl: this.getOrThrow<string>('GOOGLE_CALLBACK_URL'),
+    };
+  }
+
+  get smtp() {
+    return {
+      host: this.getOrThrow<string>('SMTP_HOST'),
+      port: this.getOrThrow<number>('SMTP_PORT'),
+      secure: this.getOrThrow<boolean>('SMTP_SECURE'),
+      user: this.configService.get<string>('SMTP_USER', ''),
+      password: this.configService.get<string>('SMTP_PASSWORD', ''),
+      from: this.getOrThrow<string>('SMTP_FROM'),
     };
   }
 

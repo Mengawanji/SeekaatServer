@@ -32,4 +32,15 @@ export default tseslint.config(
       "prettier/prettier": ["error", { endOfLine: "auto" }],
     },
   },
+  {
+    files: ['**/*.spec.ts', '**/*.e2e-spec.ts'],
+    rules: {
+      // Jest mocks typed against a repository interface (`jest.Mocked<IFoo>`)
+      // read as unbound method references to typescript-eslint, and
+      // `mock.calls` tuples widen to `any` under strict jest typings — both
+      // are safe in test code, where `this` binding never matters.
+      '@typescript-eslint/unbound-method': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+    },
+  },
 );

@@ -42,7 +42,8 @@ All REST endpoints are versioned under `/api/v1`. This document is the contract 
 | POST | `/auth/logout` | 🔒 | Revokes current device's token family, clears cookie |
 | POST | `/auth/logout-all` | 🔒 | Revokes all `RefreshToken` families for the user |
 | GET | `/auth/google` | 🌐 | Redirects to Google OAuth consent screen |
-| GET | `/auth/google/callback` | 🌐 | Auto-links to existing user by verified email, or creates new user |
+| GET | `/auth/google/callback` | 🌐 | Auto-links to existing user by verified email, or creates new user; **implementation note**: since this is a browser redirect (not a fetch call) it cannot return a JSON body — it instead redirects to `${FRONTEND_URL}/auth/callback?code=<one-time code>` (code held in Redis, 60s TTL), and the frontend immediately calls `POST /auth/oauth/exchange` below to get the real tokens |
+| POST | `/auth/oauth/exchange` | 🌐 | **Added during Phase 1 implementation, not in the original spec.** Body: `{ code }` — the one-time code from the `/auth/google/callback` redirect. Returns the same `{ accessToken, user }` shape as `/auth/login`, plus the refresh cookie. 401 if the code is invalid, expired, or already used |
 | POST | `/auth/verify-email` | 🌐 | Body: `{ token }` |
 | POST | `/auth/resend-verification` | 🌐 | Body: `{ email }` |
 | POST | `/auth/forgot-password` | 🌐 | Body: `{ email }` |

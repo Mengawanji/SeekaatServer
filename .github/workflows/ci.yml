@@ -70,7 +70,15 @@ jobs:
       JWT_REFRESH_SECRET: ci-refresh-secret-not-a-real-secret
       JWT_REFRESH_EXPIRES_IN: 30d
       CORS_ORIGIN: http://localhost:3001
+      FRONTEND_URL: http://localhost:3001
       SWAGGER_ENABLED: 'false'
+      GOOGLE_CLIENT_ID: ci-google-client-id
+      GOOGLE_CLIENT_SECRET: ci-google-client-secret
+      GOOGLE_CALLBACK_URL: http://localhost:3000/api/v1/auth/google/callback
+      SMTP_HOST: localhost
+      SMTP_PORT: '1025'
+      SMTP_SECURE: 'false'
+      SMTP_FROM: 'SEEKAAT <noreply@seekaat.dev>'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
