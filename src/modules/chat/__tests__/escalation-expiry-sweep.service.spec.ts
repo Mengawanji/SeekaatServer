@@ -56,6 +56,7 @@ describe('EscalationExpirySweepService', () => {
           studentId: 'student-1',
           courseId: 'course-1',
         },
+        messageLessonId: 'lesson-1',
       },
       {
         id: 'escalation-2',
@@ -72,6 +73,7 @@ describe('EscalationExpirySweepService', () => {
           studentId: 'student-2',
           courseId: 'course-2',
         },
+        messageLessonId: null,
       },
     ]);
 

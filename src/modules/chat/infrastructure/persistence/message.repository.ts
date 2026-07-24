@@ -14,10 +14,13 @@ export class MessageRepository implements IMessageRepository {
   create(input: CreateMessageInput): Promise<Message> {
     return this.prisma.message.create({
       data: {
+        id: input.id,
         conversationId: input.conversationId,
         role: input.role,
         content: input.content,
         lessonId: input.lessonId,
+        confidenceScore: input.confidenceScore,
+        retrievedChunkIds: input.retrievedChunkIds,
       },
     });
   }

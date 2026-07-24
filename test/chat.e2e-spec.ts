@@ -23,10 +23,45 @@ import {
   MAILER_SERVICE,
   SendMailInput,
 } from '../src/modules/auth/infrastructure/external/mailer/mailer.interface';
+import {
+  EMBEDDING_PROVIDER,
+  IEmbeddingProvider,
+} from '../src/modules/ai/infrastructure/external/embedding/embedding-provider.interface';
+import {
+  CHAT_COMPLETION_PROVIDER,
+  GenerateAnswerInput,
+  GeneratedAnswer,
+  IChatCompletionProvider,
+} from '../src/modules/ai/infrastructure/external/llm/chat-completion-provider.interface';
 
 class NoopMailerService implements IMailerService {
   sendMail(_input: SendMailInput): Promise<void> {
     return Promise.resolve();
+  }
+}
+
+/** Fixed vector for every input — this suite controls relevance entirely via `FakeChatCompletionProvider`/seeded chunk vectors, not real semantic embedding math. */
+const FIXED_QUERY_VECTOR = new Array<number>(3072).fill(0.1);
+
+class FakeEmbeddingProvider implements IEmbeddingProvider {
+  embed(texts: string[]): Promise<number[][]> {
+    return Promise.resolve(texts.map(() => FIXED_QUERY_VECTOR));
+  }
+}
+
+/**
+ * Stands in for the real OpenAI chat completion client (module-checklist.md:
+ * external clients "mockable via interface") — returns a fixed, controllable
+ * `{answer, confidence, needsEscalation}` and streams that answer via
+ * `onToken` in one shot, enough to exercise the real
+ * `chat -> ai` command-bus integration (dependency-graph.md) and
+ * `message:chunk`/`message:complete` delivery without a real OpenAI call.
+ */
+class FakeChatCompletionProvider implements IChatCompletionProvider {
+  generateAnswer(input: GenerateAnswerInput): Promise<GeneratedAnswer> {
+    const answer = 'A closure captures variables from its enclosing scope.';
+    input.onToken(answer);
+    return Promise.resolve({ answer, confidence: 9, needsEscalation: false });
   }
 }
 
@@ -66,6 +101,10 @@ describe('Chat (e2e)', () => {
     })
       .overrideProvider(MAILER_SERVICE)
       .useValue(new NoopMailerService())
+      .overrideProvider(EMBEDDING_PROVIDER)
+      .useValue(new FakeEmbeddingProvider())
+      .overrideProvider(CHAT_COMPLETION_PROVIDER)
+      .useValue(new FakeChatCompletionProvider())
       .compile();
 
     const instance =
@@ -169,6 +208,45 @@ describe('Chat (e2e)', () => {
     return { courseId: course.id, instructor };
   }
 
+  /**
+   * Seeds a lesson with one `KnowledgeChunk` whose embedding is
+   * `FIXED_QUERY_VECTOR` — since `FakeEmbeddingProvider` returns that same
+   * vector for any question, the retrieval similarity is ~1.0 (well above
+   * `MIN_SIMILARITY_THRESHOLD`), deterministically routing the "no
+   * escalation" path without depending on real semantic embedding math.
+   * Raw SQL, not `prisma.knowledgeChunk.create()`: `embedding` is
+   * `Unsupported("halfvec(3072)")` (see `KnowledgeChunkRepository`'s
+   * identical note).
+   */
+  async function seedKnowledgeChunk(courseId: string): Promise<void> {
+    const section = await prisma.section.create({
+      data: { courseId, title: 'Section', order: 1 },
+    });
+    const lesson = await prisma.lesson.create({
+      data: {
+        sectionId: section.id,
+        title: 'Closures',
+        order: 1,
+        textContent: 'A closure captures variables from its enclosing scope.',
+      },
+    });
+    const vectorLiteral = `[${FIXED_QUERY_VECTOR.join(',')}]`;
+    await prisma.$executeRaw`
+      INSERT INTO knowledge_chunks
+        (id, "lessonId", "sourceType", "sourceId", "chunkText", "chunkIndex", embedding, "createdAt")
+      VALUES (
+        ${randomUUID()},
+        ${lesson.id},
+        'LESSON_CONTENT'::"KnowledgeSourceType",
+        ${lesson.id},
+        'A closure captures variables from its enclosing scope.',
+        0,
+        ${vectorLiteral}::halfvec,
+        now()
+      )
+    `;
+  }
+
   function connectSocket(
     port: number,
     accessToken: string,
@@ -266,7 +344,7 @@ describe('Chat (e2e)', () => {
       expect(disconnectReason).toBeTruthy();
     });
 
-    it('conversation:join acks conversation:joined, and message:send escalates (Phase 9: no ai yet)', async () => {
+    it('conversation:join acks conversation:joined, and message:send escalates when the course has no embedded knowledge yet', async () => {
       const student = await seedUser(Role.STUDENT);
       const { courseId } = await seedEnrolledCourse(student.id);
       const convRes = await request(app.getHttpServer())
@@ -308,6 +386,64 @@ describe('Chat (e2e)', () => {
         expect(
           messages.data.some((m) => m.content === 'How do closures work?'),
         ).toBe(true);
+      } finally {
+        socket.disconnect();
+      }
+    }, 20_000);
+
+    it('streams message:chunk + message:complete and does not escalate when ai finds relevant content and answers confidently', async () => {
+      const student = await seedUser(Role.STUDENT);
+      const { courseId } = await seedEnrolledCourse(student.id);
+      await seedKnowledgeChunk(courseId);
+      const convRes = await request(app.getHttpServer())
+        .get(`/api/v1/courses/${courseId}/conversation`)
+        .set('Authorization', `Bearer ${student.accessToken}`)
+        .expect(200);
+      const conversationId = (convRes.body as ConversationResponseBody).id;
+
+      const socket = await connectSocket(INSTANCE_A_PORT, student.accessToken);
+      try {
+        socket.emit('conversation:join', { conversationId });
+        await waitForEvent(socket, 'conversation:joined');
+
+        const chunkEvent = waitForEvent<{ messageId: string; delta: string }>(
+          socket,
+          'message:chunk',
+        );
+        const completeEvent = waitForEvent<{
+          messageId: string;
+          confidenceScore: number;
+        }>(socket, 'message:complete');
+        let escalationFired = false;
+        socket.once('escalation:created', () => {
+          escalationFired = true;
+        });
+
+        socket.emit('message:send', {
+          conversationId,
+          content: 'What is a closure?',
+        });
+
+        const chunk = await chunkEvent;
+        expect(chunk.delta).toBe(
+          'A closure captures variables from its enclosing scope.',
+        );
+
+        const complete = await completeEvent;
+        expect(complete.messageId).toBe(chunk.messageId);
+        expect(complete.confidenceScore).toBe(9);
+        expect(escalationFired).toBe(false);
+
+        const assistantMessage = await prisma.message.findUniqueOrThrow({
+          where: { id: complete.messageId },
+        });
+        expect(assistantMessage.role).toBe('ASSISTANT');
+        expect(assistantMessage.retrievedChunkIds.length).toBe(1);
+
+        const escalationCount = await prisma.escalation.count({
+          where: { messageId: complete.messageId },
+        });
+        expect(escalationCount).toBe(0);
       } finally {
         socket.disconnect();
       }

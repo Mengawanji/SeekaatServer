@@ -2,10 +2,11 @@ import * as Joi from 'joi';
 
 /**
  * Single source of truth for required/optional environment variables.
- * Modules not yet built (uploads, ai, payments) keep their vars optional
- * here — tighten to `.required()` in the same PR that builds the module
- * depending on them. `auth` (Phase 1) requires Google OAuth, the frontend
- * redirect URL, and SMTP — no longer optional.
+ * Modules not yet built keep their vars optional here — tighten to
+ * `.required()` in the same PR that builds the module depending on them.
+ * `auth` (Phase 1) requires Google OAuth, the frontend redirect URL, and
+ * SMTP; `uploads` (Phase 6) requires AWS/CloudFront; `payments` (Phase 8)
+ * requires Stripe; `ai` (Phase 10) requires OpenAI — none optional anymore.
  */
 export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string()
@@ -70,11 +71,27 @@ export const envValidationSchema = Joi.object({
   TRANSCODE_MAX_ATTEMPTS: Joi.number().integer().min(1).default(3),
   TRANSCODE_RETRY_BASE_DELAY_MS: Joi.number().integer().min(1).default(2000),
 
-  OPENAI_API_KEY: Joi.string().allow('').optional(),
-
   // Stripe (checkout + refunds), owned by `payments` (Phase 8) — required
   // starting this phase, matching the "tighten to .required() in the same PR
   // that builds the module depending on them" convention above.
   STRIPE_SECRET_KEY: Joi.string().required(),
   STRIPE_WEBHOOK_SECRET: Joi.string().required(),
+
+  // OpenAI (embeddings + chat completion), owned by `ai` (Phase 10) —
+  // required starting this phase. `OPENAI_EMBEDDING_MODEL` is deliberately
+  // NOT configurable here: `KnowledgeChunk.embedding` is a fixed
+  // `halfvec(3072)` column (database-schema.md §1), coupled to
+  // `text-embedding-3-large`'s exact output dimensionality — swapping models
+  // via env var would silently corrupt the vector index, so it's hardcoded
+  // in `modules/ai/ai.constants.ts` instead. The chat completion model has
+  // no such coupling and is safe to override per environment.
+  OPENAI_API_KEY: Joi.string().required(),
+  OPENAI_CHAT_MODEL: Joi.string().default('gpt-4o-mini'),
+
+  // Bounded exponential-backoff retry for the embedding worker (same
+  // TTL+DLX pattern as TRANSCODE_MAX_ATTEMPTS/RETRY_BASE_DELAY_MS above),
+  // shared across all three of `ai`'s RabbitMQ consumers
+  // (`jobs/embedding-worker/`).
+  EMBEDDING_MAX_ATTEMPTS: Joi.number().integer().min(1).default(3),
+  EMBEDDING_RETRY_BASE_DELAY_MS: Joi.number().integer().min(1).default(2000),
 });

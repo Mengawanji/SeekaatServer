@@ -4,8 +4,10 @@ import { AppConfigModule } from './config/app-config.module';
 import { AppConfigService } from './config/app-config.service';
 import { buildWinstonOptions } from './config/winston.config';
 import { PrismaModule } from './database/prisma/prisma.module';
+import { RedisModule } from './database/redis/redis.module';
 import { QueuesModule } from './queues/queues.module';
 import { TranscodeWorkerModule } from './jobs/transcode-worker/transcode-worker.module';
+import { EmbeddingWorkerModule } from './jobs/embedding-worker/embedding-worker.module';
 
 /**
  * Composition root for the separate worker process (coding-standards.md
@@ -19,6 +21,13 @@ import { TranscodeWorkerModule } from './jobs/transcode-worker/transcode-worker.
   imports: [
     AppConfigModule,
     PrismaModule,
+    // `@Global()`, so this alone makes `REDIS_CLIENT` resolvable anywhere in
+    // this process's module tree — needed because `EmbeddingWorkerModule`
+    // imports `AiModule` in full (`jobs/embedding-worker/embedding-worker.module.ts`'s
+    // doc comment), which also carries `RedisQuestionAnswerCacheService`
+    // (an API-process-only concern this worker never actually calls, but
+    // Nest still constructs every provider a loaded module declares).
+    RedisModule,
     WinstonModule.forRootAsync({
       imports: [AppConfigModule],
       inject: [AppConfigService],
@@ -27,6 +36,7 @@ import { TranscodeWorkerModule } from './jobs/transcode-worker/transcode-worker.
     }),
     QueuesModule,
     TranscodeWorkerModule,
+    EmbeddingWorkerModule,
   ],
 })
 export class WorkerModule {}

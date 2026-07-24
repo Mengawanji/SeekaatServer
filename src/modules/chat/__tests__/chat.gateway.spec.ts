@@ -220,10 +220,14 @@ describe('ChatGateway', () => {
       );
     });
 
-    it('dispatches SendMessageCommand and broadcasts escalation:created to the room', async () => {
-      commandBus.execute.mockResolvedValue({
-        userMessage: { id: 'message-1' },
-        escalation: { id: 'escalation-1' },
+    it('dispatches SendMessageCommand, streams onToken as message:chunk, and broadcasts message:complete + escalation:created to the room', async () => {
+      commandBus.execute.mockImplementation((command: unknown) => {
+        (command as SendMessageCommand).onToken('Hello');
+        return Promise.resolve({
+          userMessage: { id: 'message-1' },
+          assistantMessage: { id: 'assistant-1', confidenceScore: 2.5 },
+          escalation: { id: 'escalation-1' },
+        });
       });
       const client = makeSocket({
         data: { user: { sub: 'student-1', role: Role.STUDENT } },
@@ -235,18 +239,53 @@ describe('ChatGateway', () => {
         content: 'How does this work?',
       });
 
-      expect(commandBus.execute).toHaveBeenCalledWith(
-        new SendMessageCommand(
-          'conversation-1',
-          'student-1',
-          'How does this work?',
-          'lesson-1',
-        ),
-      );
+      expect(commandBus.execute).toHaveBeenCalledTimes(1);
+      const dispatched = commandBus.execute.mock
+        .calls[0][0] as SendMessageCommand;
+      expect(dispatched).toBeInstanceOf(SendMessageCommand);
+      expect(dispatched.conversationId).toBe('conversation-1');
+      expect(dispatched.studentId).toBe('student-1');
+      expect(dispatched.content).toBe('How does this work?');
+      expect(dispatched.lessonId).toBe('lesson-1');
+      expect(typeof dispatched.assistantMessageId).toBe('string');
+
       expect(server.to).toHaveBeenCalledWith('conversation:conversation-1');
+      expect(room.emit).toHaveBeenCalledWith('message:chunk', {
+        messageId: dispatched.assistantMessageId,
+        delta: 'Hello',
+      });
+      expect(room.emit).toHaveBeenCalledWith('message:complete', {
+        messageId: 'assistant-1',
+        confidenceScore: 2.5,
+      });
       expect(room.emit).toHaveBeenCalledWith('escalation:created', {
         escalationId: 'escalation-1',
       });
+    });
+
+    it('does not broadcast escalation:created when the confidence gate clears', async () => {
+      commandBus.execute.mockResolvedValue({
+        userMessage: { id: 'message-1' },
+        assistantMessage: { id: 'assistant-1', confidenceScore: 8 },
+        escalation: null,
+      });
+      const client = makeSocket({
+        data: { user: { sub: 'student-1', role: Role.STUDENT } },
+      });
+
+      await gateway.handleMessageSend(client as never, {
+        conversationId: 'conversation-1',
+        content: 'How does this work?',
+      });
+
+      expect(room.emit).toHaveBeenCalledWith('message:complete', {
+        messageId: 'assistant-1',
+        confidenceScore: 8,
+      });
+      expect(room.emit).not.toHaveBeenCalledWith(
+        'escalation:created',
+        expect.anything(),
+      );
     });
   });
 

@@ -82,6 +82,7 @@ export class AnswerEscalationHandler implements ICommandHandler<AnswerEscalation
         escalation.courseId,
         escalation.conversation.studentId,
         answer,
+        escalation.messageLessonId,
       ),
     );
 

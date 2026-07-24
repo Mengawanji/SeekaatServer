@@ -112,11 +112,12 @@ export class EscalationRepository implements IEscalationRepository {
     return escalation;
   }
 
-  /** Shared join shape for `findById`/`findExpiredOpen` — both need the owning `Conversation`'s (id, studentId, courseId) via `Message`. */
+  /** Shared join shape for `findById`/`findExpiredOpen` — both need the owning `Conversation`'s (id, studentId, courseId) and `lessonId` via `Message`. */
   private conversationInclude() {
     return {
       message: {
         select: {
+          lessonId: true,
           conversation: {
             select: { id: true, studentId: true, courseId: true },
           },
@@ -128,11 +129,16 @@ export class EscalationRepository implements IEscalationRepository {
   private withConversationContext(
     escalation: Escalation & {
       message: {
+        lessonId: string | null;
         conversation: { id: string; studentId: string; courseId: string };
       };
     },
   ): EscalationWithContext {
     const { message, ...rest } = escalation;
-    return { ...rest, conversation: message.conversation };
+    return {
+      ...rest,
+      conversation: message.conversation,
+      messageLessonId: message.lessonId,
+    };
   }
 }

@@ -41,3 +41,51 @@ export const TRANSCODE_RETRY_QUEUE = 'seekaat.uploads.transcode.retry';
  */
 export const PURCHASE_COMPLETED_ROUTING_KEY = 'purchase.completed';
 export const PURCHASE_COMPLETED_QUEUE = 'seekaat.students.purchase-completed';
+
+/**
+ * Consumed by `ai` (Phase 10, `jobs/embedding-worker/` — a separate worker
+ * process, coding-standards.md §10, same as transcode) to re-chunk/re-embed
+ * a single lesson's `KnowledgeChunk` rows. Bounded retry mirrors
+ * `TRANSCODE_*_ROUTING_KEY`/`_QUEUE` exactly: the embedding call to OpenAI
+ * is external I/O prone to transient failure, so it needs the same
+ * TTL+DLX delay-queue treatment, not the plain `@RabbitSubscribe` used for
+ * `PURCHASE_COMPLETED_ROUTING_KEY`'s single idempotent DB write above.
+ * Previously an inline `routingKey` literal on `LessonContentUpdatedEvent`
+ * itself (no consumer existed) — migrated to this shared constant now that
+ * `ai` is the real consumer, matching `PURCHASE_COMPLETED_ROUTING_KEY`'s
+ * same migration when `payments` (its publisher) was built.
+ */
+export const LESSON_CONTENT_UPDATED_ROUTING_KEY = 'lesson.content.updated';
+export const LESSON_CONTENT_UPDATED_QUEUE = 'seekaat.ai.lesson-content-updated';
+export const LESSON_CONTENT_UPDATED_RETRY_ROUTING_KEY =
+  'lesson.content.updated.retry';
+export const LESSON_CONTENT_UPDATED_RETRY_QUEUE =
+  'seekaat.ai.lesson-content-updated.retry';
+
+/**
+ * Consumed by `ai` to embed an instructor's escalation answer into the
+ * course's knowledge base (`KnowledgeSourceType.INSTRUCTOR_ANSWER`).
+ * Migrated from an inline literal on `EscalationAnsweredEvent`, same
+ * reasoning as above.
+ */
+export const ESCALATION_ANSWERED_ROUTING_KEY = 'escalation.answered';
+export const ESCALATION_ANSWERED_QUEUE = 'seekaat.ai.escalation-answered';
+export const ESCALATION_ANSWERED_RETRY_ROUTING_KEY =
+  'escalation.answered.retry';
+export const ESCALATION_ANSWERED_RETRY_QUEUE =
+  'seekaat.ai.escalation-answered.retry';
+
+/**
+ * Consumed by `ai` to bulk-embed every lesson in a course the first time it
+ * is published (`decision: 'APPROVED'`; `'REJECTED'` is a no-op for this
+ * consumer). Migrated from an inline literal on `CoursePublishDecidedEvent`,
+ * same reasoning as above. `notifications` (Phase 11) will bind its own
+ * separate queue against the same routing key — topic exchanges fan out to
+ * every bound queue, so both consumers coexist without conflict.
+ */
+export const COURSE_PUBLISH_DECIDED_ROUTING_KEY = 'course.publish.decided';
+export const COURSE_PUBLISH_DECIDED_QUEUE = 'seekaat.ai.course-publish-decided';
+export const COURSE_PUBLISH_DECIDED_RETRY_ROUTING_KEY =
+  'course.publish.decided.retry';
+export const COURSE_PUBLISH_DECIDED_RETRY_QUEUE =
+  'seekaat.ai.course-publish-decided.retry';

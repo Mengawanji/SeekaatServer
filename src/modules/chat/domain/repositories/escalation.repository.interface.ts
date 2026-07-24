@@ -17,6 +17,8 @@ export interface EscalationConversationRef {
 
 export interface EscalationWithContext extends Escalation {
   conversation: EscalationConversationRef;
+  /** The linked `Message`'s `lessonId` (nullable — see `EscalationAnsweredEvent`'s doc comment). */
+  messageLessonId: string | null;
 }
 
 export interface EscalationFilters {

@@ -26,6 +26,7 @@ import { UploadsModule } from './modules/uploads/uploads.module';
 import { StudentsModule } from './modules/students/students.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ChatModule } from './modules/chat/chat.module';
+import { AiModule } from './modules/ai/ai.module';
 import { CertificateIssuanceSweepModule } from './jobs/certificate-issuance/certificate-issuance-sweep.module';
 import { EscalationSweepModule } from './jobs/escalation-sweep/escalation-sweep.module';
 
@@ -84,8 +85,9 @@ import { EscalationSweepModule } from './jobs/escalation-sweep/escalation-sweep.
     }),
     // Powers `@Cron()` in jobs/certificate-issuance's and (as of Phase 9)
     // jobs/escalation-sweep's safety-net sweeps (folder-structure.md).
-    // `jobs/embedding-worker` (Phase 10) isn't built yet, and
-    // `jobs/transcode-worker` is purely RabbitMQ-consumer-driven.
+    // `jobs/embedding-worker` (Phase 10) and `jobs/transcode-worker` are
+    // both purely RabbitMQ-consumer-driven, run only in the separate worker
+    // process (worker.module.ts), and are never imported here.
     ScheduleModule.forRoot(),
     HealthModule,
     AuthModule,
@@ -97,6 +99,7 @@ import { EscalationSweepModule } from './jobs/escalation-sweep/escalation-sweep.
     StudentsModule,
     PaymentsModule,
     ChatModule,
+    AiModule,
     CertificateIssuanceSweepModule,
     EscalationSweepModule,
   ],

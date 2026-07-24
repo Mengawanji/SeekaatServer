@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { QueuesModule } from '../../queues/queues.module';
+import { AiModule } from '../ai/ai.module';
 import { ConversationsController } from './presentation/controllers/conversations.controller';
 import { EscalationsController } from './presentation/controllers/escalations.controller';
 import { ChatGateway } from './presentation/gateways/chat.gateway';
@@ -36,7 +37,7 @@ const COMMAND_AND_QUERY_HANDLERS = [
  * `CertificateIssuanceService` for its own safety-net sweep (Phase 7).
  */
 @Module({
-  imports: [CqrsModule, QueuesModule],
+  imports: [CqrsModule, QueuesModule, AiModule],
   controllers: [ConversationsController, EscalationsController],
   providers: [
     ChatGateway,

@@ -33,6 +33,7 @@ describe('AnswerEscalationHandler (exit criterion path: pushes escalation:answer
       studentId: 'student-1',
       courseId: 'course-1',
     },
+    messageLessonId: 'lesson-1',
   };
 
   beforeEach(() => {
@@ -136,6 +137,7 @@ describe('AnswerEscalationHandler (exit criterion path: pushes escalation:answer
         'course-1',
         'student-1',
         'Here is why',
+        'lesson-1',
       ),
     );
     expect(chatRealtimeGateway.emitEscalationAnswered).toHaveBeenCalledTimes(1);

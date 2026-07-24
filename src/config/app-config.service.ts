@@ -107,14 +107,26 @@ export class AppConfigService {
     };
   }
 
-  get openaiApiKey(): string {
-    return this.configService.get<string>('OPENAI_API_KEY', '');
-  }
-
   get stripe() {
     return {
       secretKey: this.getOrThrow<string>('STRIPE_SECRET_KEY'),
       webhookSecret: this.getOrThrow<string>('STRIPE_WEBHOOK_SECRET'),
+    };
+  }
+
+  get openai() {
+    return {
+      apiKey: this.getOrThrow<string>('OPENAI_API_KEY'),
+      chatModel: this.getOrThrow<string>('OPENAI_CHAT_MODEL'),
+    };
+  }
+
+  get embedding() {
+    return {
+      maxAttempts: this.getOrThrow<number>('EMBEDDING_MAX_ATTEMPTS'),
+      retryBaseDelayMs: this.getOrThrow<number>(
+        'EMBEDDING_RETRY_BASE_DELAY_MS',
+      ),
     };
   }
 }

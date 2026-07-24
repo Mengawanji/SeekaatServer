@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Logger } from '@nestjs/common';
 import {
   ConnectedSocket,
@@ -133,18 +134,42 @@ export class ChatGateway implements OnGatewayConnection, IChatRealtimeGateway {
       return;
     }
 
-    const { escalation } = await this.commandBus.execute(
+    const room = this.roomName(dto.conversationId);
+    // Generated here, not by `SendMessageHandler`/`ai`, so `message:chunk`
+    // events can carry the assistant message's real id from the very first
+    // streamed token — well before the row exists (api-spec.md:
+    // `message:chunk` -> `{ messageId, delta }`). The same id is threaded
+    // through to `MessageRepository.create` as an explicit primary key.
+    const assistantMessageId = randomUUID();
+    const onToken = (delta: string): void => {
+      this.server
+        .to(room)
+        .emit('message:chunk', { messageId: assistantMessageId, delta });
+    };
+
+    const { assistantMessage, escalation } = await this.commandBus.execute(
       new SendMessageCommand(
         dto.conversationId,
         user.sub,
         dto.content,
+        assistantMessageId,
+        onToken,
         dto.lessonId,
       ),
     );
 
-    this.server
-      .to(this.roomName(dto.conversationId))
-      .emit('escalation:created', { escalationId: escalation.id });
+    this.server.to(room).emit('message:complete', {
+      messageId: assistantMessage.id,
+      confidenceScore: assistantMessage.confidenceScore
+        ? Number(assistantMessage.confidenceScore)
+        : null,
+    });
+
+    if (escalation) {
+      this.server
+        .to(room)
+        .emit('escalation:created', { escalationId: escalation.id });
+    }
   }
 
   /** `IChatRealtimeGateway` — called from `AnswerEscalationHandler`, a REST-triggered flow with no socket connection of its own. */

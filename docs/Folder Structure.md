@@ -19,7 +19,8 @@ src/
 ├── jobs/                            # scheduled/cron-style jobs (not request-triggered)
 │   ├── escalation-sweep/            # marks OPEN escalations past expiresAt as EXPIRED
 │   ├── certificate-issuance/        # safety-net sweep in case event-driven issuance is missed
-│   └── embedding-worker/            # consumes LessonContentUpdatedEvent / EscalationAnsweredEvent
+│   └── embedding-worker/            # consumes LessonContentUpdatedEvent / EscalationAnsweredEvent /
+│                                    #   CoursePublishDecidedEvent (bulk-embed on first publish)
 ├── queues/                          # RabbitMQ wiring
 │   ├── queues.module.ts             # registers RabbitMQModule: shared exchanges + DLQ (Phase 0 scope)
 │   ├── config/                      # exchange/queue/binding name constants, DLQ config

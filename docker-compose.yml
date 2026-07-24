@@ -36,6 +36,18 @@ x-app-env: &app-env
   AWS_S3_ENDPOINT: ${AWS_S3_ENDPOINT:-}
   TRANSCODE_MAX_ATTEMPTS: ${TRANSCODE_MAX_ATTEMPTS:-3}
   TRANSCODE_RETRY_BASE_DELAY_MS: ${TRANSCODE_RETRY_BASE_DELAY_MS:-2000}
+  # `payments` (Phase 8) and `ai` (Phase 10) — previously missing from this
+  # block entirely (Stripe was never wired in when Phase 8 added it), which
+  # meant `env.schema.ts`'s `.required()` checks for these would fail the
+  # `api`/`worker` containers' boot even though the host `.env` sets them,
+  # since compose only forwards vars a service's `environment:` block
+  # actually names. Fixed alongside adding the OpenAI vars below.
+  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+  STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+  EMBEDDING_MAX_ATTEMPTS: ${EMBEDDING_MAX_ATTEMPTS:-3}
+  EMBEDDING_RETRY_BASE_DELAY_MS: ${EMBEDDING_RETRY_BASE_DELAY_MS:-2000}
 
 services:
   postgres:
