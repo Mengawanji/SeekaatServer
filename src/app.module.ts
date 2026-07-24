@@ -28,6 +28,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { AiModule } from './modules/ai/ai.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { CertificateIssuanceSweepModule } from './jobs/certificate-issuance/certificate-issuance-sweep.module';
 import { EscalationSweepModule } from './jobs/escalation-sweep/escalation-sweep.module';
 
@@ -102,6 +103,7 @@ import { EscalationSweepModule } from './jobs/escalation-sweep/escalation-sweep.
     ChatModule,
     AiModule,
     NotificationsModule,
+    AdminModule,
     CertificateIssuanceSweepModule,
     EscalationSweepModule,
   ],

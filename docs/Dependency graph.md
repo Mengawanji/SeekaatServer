@@ -29,8 +29,11 @@ ai ─────────► (NO module deps — pure engine, subscribes to
 notifications ► (no module deps — subscribes to events only, imported by nothing)
 
 admin ──────► users, instructors, courses, chat, payments
-              (thin orchestration/composition layer — no owned persistence,
-               calls into other modules' application services directly)
+              (thin orchestration/composition layer — no owned persistence;
+               reads those modules' tables directly via the shared Prisma
+               client for the platform-wide reports endpoint, same as
+               `instructors`' analytics repository — no actual NestJS module
+               import, see the Phase 12 correction below)
 ```
 
 Read `A ──► B` as "A imports/depends on B". Note `ai` and `notifications` have **zero** direct module dependencies — everything they need arrives as an event payload. This is intentional and must be preserved: if a future feature seems to require `ai` to import `lessons` or `chat` to import `ai`'s internals, stop and reconsider — route it through an event instead.
@@ -62,6 +65,7 @@ These are NOT NestJS module imports. They are the mechanism by which bounded con
 - **Same correction applied during Phase 4 (`courses`) implementation**: this table originally attributed `CoursePublishDecidedEvent` to `admin` too, for the identical reason — `courses` owns the `Course` state transition and publishes the event itself from its approve/reject service.
 - **Same correction applied during Phase 8 (`payments`) implementation**: this table originally attributed `RefundDecidedEvent`'s publisher to `admin` *and* additionally listed `payments` as a consumer, implying the real Stripe refund call would run as a reaction to consuming the event. Since `payments` owns the `Refund`/`Purchase` state transition outright (and `admin` still owns no persistence), `payments`' own `PATCH /payments/refund-requests/:id/approve` handler executes the real Stripe refund call synchronously and publishes `RefundDecidedEvent` directly afterward — the same "owning module publishes, `admin` will later call into the existing service" shape as the two prior corrections above, not an event round-trip through `payments` itself.
 - **`payments` never imports `students`** even though a completed purchase must create an enrollment — this is the clearest example of the event-driven boundary doing real decoupling work: Commerce and Learning are genuinely separate bounded contexts that only touch via `PurchaseCompletedEvent`.
+- **Correction found during Phase 12 (`admin`) implementation**: the original plan described `AdminOrchestrationService` as wrapping all 5 already-built admin actions (user suspend/reinstate, instructor approve/reject, course approve/reject, refund approve/reject, review removal) behind one shared class, with `api-spec.md` describing their owning-module controllers as "delegating" to it. That can't be implemented literally: each action already lives end-to-end inside its owning module, atomically writing its `AuditLog` row in the same transaction as the state change (Phases 2/3/4/8) — routing `UsersController`/`InstructorsController`/`CoursesController`/`RefundRequestsController`/`ReviewsController` through `AdminOrchestrationService` would require those modules to import `AdminModule`, which is the reverse of this file's own `admin ──────► users, instructors, courses, chat, payments` direction and the Rule at the top of this document. Since there's no duplicated business logic across those 5 actions to consolidate and each already satisfies its atomicity requirement on its own, they're left exactly as built. `AdminOrchestrationService` composes the one capability that's genuinely new and genuinely cross-module: `GET /admin/reports/overview`. It reads `User`/`Course`/`Purchase`/`Escalation` directly through the shared Prisma client — the same "narrow purpose-built read, no actual module import" pattern `instructors`' `IInstructorAnalyticsRepository` (Phase 3) and `chat`/`payments`' `*LookupRepository`s already use for their own graph edges — so `admin` ends up with **zero** real NestJS module imports, same shape as `ai`/`notifications`.
 
 ## Build Order (derived directly from this graph)
 
