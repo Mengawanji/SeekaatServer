@@ -89,3 +89,96 @@ export const COURSE_PUBLISH_DECIDED_RETRY_ROUTING_KEY =
   'course.publish.decided.retry';
 export const COURSE_PUBLISH_DECIDED_RETRY_QUEUE =
   'seekaat.ai.course-publish-decided.retry';
+
+/**
+ * `notifications` (Phase 11) binds its own separate queue against the two
+ * routing keys above (`ESCALATION_ANSWERED_ROUTING_KEY`,
+ * `COURSE_PUBLISH_DECIDED_ROUTING_KEY`) rather than reusing `ai`'s —
+ * exactly the "notifications will bind its own separate queue against the
+ * same routing key" note both events' doc comments already called out.
+ * Each also gets its own retry delay-queue (same "one per consumer" reason
+ * `LESSON_CONTENT_UPDATED_RETRY_QUEUE`'s doc comment gives — a queue's
+ * `x-dead-letter-routing-key` is fixed per queue, and `notifications`' retry
+ * cadence/attempt-count is independent of `ai`'s), both still dead-lettering
+ * onto the exact same shared main routing key so the topic exchange fans
+ * the redelivery back out to both consumers — a harmless, documented
+ * redundancy since both sides are idempotent (`ai`'s `replaceForSource`,
+ * `notifications`' deterministic notification id).
+ */
+export const ESCALATION_ANSWERED_NOTIFICATIONS_QUEUE =
+  'seekaat.notifications.escalation-answered';
+export const ESCALATION_ANSWERED_NOTIFICATIONS_RETRY_ROUTING_KEY =
+  'escalation.answered.notifications.retry';
+export const ESCALATION_ANSWERED_NOTIFICATIONS_RETRY_QUEUE =
+  'seekaat.notifications.escalation-answered.retry';
+
+export const COURSE_PUBLISH_DECIDED_NOTIFICATIONS_QUEUE =
+  'seekaat.notifications.course-publish-decided';
+export const COURSE_PUBLISH_DECIDED_NOTIFICATIONS_RETRY_ROUTING_KEY =
+  'course.publish.decided.notifications.retry';
+export const COURSE_PUBLISH_DECIDED_NOTIFICATIONS_RETRY_QUEUE =
+  'seekaat.notifications.course-publish-decided.retry';
+
+/**
+ * Consumed by `notifications` (Phase 11) to notify the course's instructor
+ * that a student question escalated. Migrated from an inline literal on
+ * `EscalationCreatedEvent` (`chat`), same reasoning as
+ * `LESSON_CONTENT_UPDATED_ROUTING_KEY`'s migration once its real consumer
+ * existed.
+ */
+export const ESCALATION_CREATED_ROUTING_KEY = 'escalation.created';
+export const ESCALATION_CREATED_QUEUE =
+  'seekaat.notifications.escalation-created';
+export const ESCALATION_CREATED_RETRY_ROUTING_KEY = 'escalation.created.retry';
+export const ESCALATION_CREATED_RETRY_QUEUE =
+  'seekaat.notifications.escalation-created.retry';
+
+/**
+ * Consumed by `notifications` to notify the student that their escalation
+ * expired unanswered (`jobs/escalation-sweep`). Migrated from an inline
+ * literal on `EscalationExpiredEvent` (`chat`), same reasoning as above.
+ */
+export const ESCALATION_EXPIRED_ROUTING_KEY = 'escalation.expired';
+export const ESCALATION_EXPIRED_QUEUE =
+  'seekaat.notifications.escalation-expired';
+export const ESCALATION_EXPIRED_RETRY_ROUTING_KEY = 'escalation.expired.retry';
+export const ESCALATION_EXPIRED_RETRY_QUEUE =
+  'seekaat.notifications.escalation-expired.retry';
+
+/**
+ * Consumed by `notifications` to notify an instructor applicant of the
+ * admin's approve/reject decision. Migrated from an inline literal on
+ * `InstructorApprovalDecidedEvent` (`instructors`), same reasoning as above.
+ */
+export const INSTRUCTOR_APPROVAL_DECIDED_ROUTING_KEY =
+  'instructor.approval.decided';
+export const INSTRUCTOR_APPROVAL_DECIDED_QUEUE =
+  'seekaat.notifications.instructor-approval-decided';
+export const INSTRUCTOR_APPROVAL_DECIDED_RETRY_ROUTING_KEY =
+  'instructor.approval.decided.retry';
+export const INSTRUCTOR_APPROVAL_DECIDED_RETRY_QUEUE =
+  'seekaat.notifications.instructor-approval-decided.retry';
+
+/**
+ * Consumed by `notifications` to notify a student of a refund approve/reject
+ * decision. Migrated from an inline literal on `RefundDecidedEvent`
+ * (`payments`), same reasoning as above.
+ */
+export const REFUND_DECIDED_ROUTING_KEY = 'refund.decided';
+export const REFUND_DECIDED_QUEUE = 'seekaat.notifications.refund-decided';
+export const REFUND_DECIDED_RETRY_ROUTING_KEY = 'refund.decided.retry';
+export const REFUND_DECIDED_RETRY_QUEUE =
+  'seekaat.notifications.refund-decided.retry';
+
+/**
+ * Consumed by `notifications` to notify a student that their certificate was
+ * issued. Migrated from an inline literal on `EnrollmentCompletedEvent`
+ * (`students`), same reasoning as above.
+ */
+export const ENROLLMENT_COMPLETED_ROUTING_KEY = 'enrollment.completed';
+export const ENROLLMENT_COMPLETED_QUEUE =
+  'seekaat.notifications.enrollment-completed';
+export const ENROLLMENT_COMPLETED_RETRY_ROUTING_KEY =
+  'enrollment.completed.retry';
+export const ENROLLMENT_COMPLETED_RETRY_QUEUE =
+  'seekaat.notifications.enrollment-completed.retry';

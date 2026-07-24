@@ -129,4 +129,13 @@ export class AppConfigService {
       ),
     };
   }
+
+  get notifications() {
+    return {
+      maxAttempts: this.getOrThrow<number>('NOTIFICATIONS_MAX_ATTEMPTS'),
+      retryBaseDelayMs: this.getOrThrow<number>(
+        'NOTIFICATIONS_RETRY_BASE_DELAY_MS',
+      ),
+    };
+  }
 }

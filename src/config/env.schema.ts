@@ -94,4 +94,15 @@ export const envValidationSchema = Joi.object({
   // (`jobs/embedding-worker/`).
   EMBEDDING_MAX_ATTEMPTS: Joi.number().integer().min(1).default(3),
   EMBEDDING_RETRY_BASE_DELAY_MS: Joi.number().integer().min(1).default(2000),
+
+  // Bounded exponential-backoff retry for `notifications`' (Phase 11) seven
+  // event consumers (same TTL+DLX pattern as TRANSCODE_*/EMBEDDING_* above).
+  // Each consumer's DB write + email send + WebSocket push is wrapped by
+  // this bounded retry so a transient SMTP/Redis/DB blip doesn't lose a
+  // notification outright before falling back to the shared DLQ.
+  NOTIFICATIONS_MAX_ATTEMPTS: Joi.number().integer().min(1).default(3),
+  NOTIFICATIONS_RETRY_BASE_DELAY_MS: Joi.number()
+    .integer()
+    .min(1)
+    .default(2000),
 });

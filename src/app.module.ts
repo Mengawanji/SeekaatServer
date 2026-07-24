@@ -27,6 +27,7 @@ import { StudentsModule } from './modules/students/students.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { AiModule } from './modules/ai/ai.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { CertificateIssuanceSweepModule } from './jobs/certificate-issuance/certificate-issuance-sweep.module';
 import { EscalationSweepModule } from './jobs/escalation-sweep/escalation-sweep.module';
 
@@ -100,6 +101,7 @@ import { EscalationSweepModule } from './jobs/escalation-sweep/escalation-sweep.
     PaymentsModule,
     ChatModule,
     AiModule,
+    NotificationsModule,
     CertificateIssuanceSweepModule,
     EscalationSweepModule,
   ],

@@ -1,11 +1,14 @@
 import { DomainEvent } from '../../../../queues/producers/domain-event.interface';
+import { REFUND_DECIDED_ROUTING_KEY } from '../../../../queues/config/rabbitmq.constants';
 
 export type RefundDecision = 'APPROVED' | 'REJECTED';
 
 /**
  * Published on `PATCH /payments/refund-requests/:id/approve` and
  * `.../reject` (api-spec.md). Consumed by `notifications` (Phase 11) to tell
- * the student the outcome — see dependency-graph.md's event table.
+ * the student the outcome — see dependency-graph.md's event table. Routing
+ * key moved to the shared constant now that a real consumer exists,
+ * matching `PurchaseCompletedEvent`'s Phase 8 migration.
  *
  * As with `InstructorApprovalDecidedEvent` (Phase 3) and
  * `CoursePublishDecidedEvent` (Phase 4), dependency-graph.md originally
@@ -22,7 +25,7 @@ export type RefundDecision = 'APPROVED' | 'REJECTED';
  * approve/reject service rather than re-publish the event itself.
  */
 export class RefundDecidedEvent implements DomainEvent {
-  readonly routingKey = 'refund.decided';
+  readonly routingKey = REFUND_DECIDED_ROUTING_KEY;
 
   constructor(
     readonly refundId: string,
