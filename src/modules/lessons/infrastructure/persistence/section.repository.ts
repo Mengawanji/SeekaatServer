@@ -5,6 +5,7 @@ import {
   CreateSectionInput,
   ISectionRepository,
   SectionWithCourse,
+  SectionWithLessons,
   UpdateSectionInput,
 } from '../../domain/repositories/section.repository.interface';
 
@@ -45,5 +46,13 @@ export class SectionRepository implements ISectionRepository {
 
   async delete(id: string): Promise<void> {
     await this.prisma.section.delete({ where: { id } });
+  }
+
+  findByCourseWithLessons(courseId: string): Promise<SectionWithLessons[]> {
+    return this.prisma.section.findMany({
+      where: { courseId },
+      orderBy: { order: 'asc' },
+      include: { lessons: { orderBy: { order: 'asc' } } },
+    });
   }
 }

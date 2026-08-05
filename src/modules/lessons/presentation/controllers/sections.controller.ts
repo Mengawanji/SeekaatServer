@@ -2,15 +2,21 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { Role } from '@prisma/client';
 import { Roles } from '../../../../decorators/roles.decorator';
+import { Public } from '../../../../decorators/public.decorator';
 import { CurrentUser } from '../../../../decorators/current-user.decorator';
+import { OptionalJwtAuthGuard } from '../../../../guards/optional-jwt-auth.guard';
 import type { JwtPayload } from '../../../../common/types/jwt-payload.type';
 import { CreateSectionDto } from '../../application/dto/create-section.dto';
 import { UpdateSectionDto } from '../../application/dto/update-section.dto';
@@ -18,6 +24,7 @@ import { SectionResponseDto } from '../../application/dto/section-response.dto';
 import { CreateLessonDto } from '../../application/dto/create-lesson.dto';
 import { LessonResponseDto } from '../../application/dto/lesson-response.dto';
 import { MessageResponseDto } from '../../application/dto/message-response.dto';
+import { CurriculumResponseDto } from '../../application/dto/curriculum-response.dto';
 import { SectionService } from '../../application/services/section.service';
 import { LessonService } from '../../application/services/lesson.service';
 
@@ -70,6 +77,22 @@ export class SectionsController {
   ): Promise<MessageResponseDto> {
     await this.sectionService.remove(id, user.sub);
     return new MessageResponseDto('Section deleted');
+  }
+
+  @Get('courses/:courseId/curriculum')
+  @Public()
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiOperation({
+    summary:
+      "Get a course's full section/lesson tree; PUBLISHED-only unless the caller is the owning instructor or admin. Each lesson carries a `locked` flag (unlocked if isPreview, or the caller is enrolled/purchased/owner/admin) — content itself still requires GET /lessons/:id",
+  })
+  @ApiResponse({ status: 200, type: CurriculumResponseDto })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  getCurriculum(
+    @Param('courseId', ParseUUIDPipe) courseId: string,
+    @Req() req: Request,
+  ): Promise<CurriculumResponseDto> {
+    return this.sectionService.getCourseCurriculum(courseId, req.user);
   }
 
   @Post('sections/:id/lessons')

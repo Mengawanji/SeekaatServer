@@ -95,6 +95,7 @@ All REST endpoints are versioned under `/api/v1`. This document is the contract 
 | POST | `/courses/:courseId/sections` | 🔒🎓 | |
 | PATCH | `/sections/:id` | 🔒🎓 | |
 | DELETE | `/sections/:id` | 🔒🎓 | Cascades to lessons |
+| GET | `/courses/:courseId/curriculum` | 🌐 (`PUBLISHED` only) / 🔒🎓 (owner) / 🔒👑 | Full section/lesson tree; each lesson carries `locked` (unlocked if `isPreview`, or caller is enrolled/purchased/owner/admin). No `textContent`/`assets` — those still require `GET /lessons/:id`. Added for the frontend course player (no prior endpoint let an enrolled student discover a course's lesson list) |
 | POST | `/sections/:id/lessons` | 🔒🎓 | |
 | PATCH | `/lessons/:id` | 🔒🎓 | Content edits recompute `contentHash`, publish `LessonContentUpdatedEvent` on change |
 | GET | `/lessons/:id` | 🔒 (enrolled) or 🌐 if `isPreview=true` | Returns signed CloudFront URLs for assets |

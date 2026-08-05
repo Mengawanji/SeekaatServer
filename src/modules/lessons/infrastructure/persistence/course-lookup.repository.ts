@@ -12,7 +12,7 @@ export class CourseLookupRepository implements ICourseLookupRepository {
   async findById(courseId: string): Promise<CourseLookup | null> {
     return this.prisma.course.findFirst({
       where: { id: courseId, deletedAt: null },
-      select: { id: true, instructorId: true },
+      select: { id: true, instructorId: true, status: true },
     });
   }
 }

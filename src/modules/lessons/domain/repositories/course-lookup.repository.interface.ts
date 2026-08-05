@@ -1,8 +1,11 @@
+import { CourseStatus } from '@prisma/client';
+
 export const COURSE_LOOKUP_REPOSITORY = Symbol('COURSE_LOOKUP_REPOSITORY');
 
 export interface CourseLookup {
   id: string;
   instructorId: string;
+  status: CourseStatus;
 }
 
 /**

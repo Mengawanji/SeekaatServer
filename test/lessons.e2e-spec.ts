@@ -9,7 +9,13 @@ import passport = require('passport');
 import { randomUUID } from 'node:crypto';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
 import type { LoggerService } from '@nestjs/common';
-import { AssetStatus, AssetType, PurchaseStatus, Role } from '@prisma/client';
+import {
+  AssetStatus,
+  AssetType,
+  CourseStatus,
+  PurchaseStatus,
+  Role,
+} from '@prisma/client';
 import { AppModule } from '../src/app.module';
 import { AppConfigService } from '../src/config/app-config.service';
 import { HttpExceptionFilter } from '../src/filters/http-exception.filter';
@@ -52,6 +58,24 @@ interface LessonResponseBody {
 
 interface MessageResponseBody {
   message: string;
+}
+
+interface CurriculumLessonBody {
+  id: string;
+  title: string;
+  order: number;
+  isPreview: boolean;
+  durationSec: number | null;
+  locked: boolean;
+}
+
+interface CurriculumResponseBody {
+  sections: {
+    id: string;
+    title: string;
+    order: number;
+    lessons: CurriculumLessonBody[];
+  }[];
 }
 
 describe('Lessons (e2e)', () => {
@@ -480,6 +504,149 @@ describe('Lessons (e2e)', () => {
     it('returns 404 for a non-existent lesson', async () => {
       await request(app.getHttpServer())
         .get(`/api/v1/lessons/${randomUUID()}`)
+        .set('Authorization', `Bearer ${instructor.accessToken}`)
+        .expect(404);
+    });
+  });
+
+  describe('GET /courses/:courseId/curriculum', () => {
+    let instructor: { id: string; accessToken: string };
+    let courseId: string;
+    let sectionOneId: string;
+    let sectionTwoId: string;
+    let previewLessonId: string;
+    let gatedLessonId: string;
+
+    beforeAll(async () => {
+      instructor = await seedUser(Role.INSTRUCTOR);
+      courseId = await seedCourse(instructor.id);
+
+      const sectionTwoRes = await request(app.getHttpServer())
+        .post(`/api/v1/courses/${courseId}/sections`)
+        .set('Authorization', `Bearer ${instructor.accessToken}`)
+        .send({ title: 'Advanced', order: 2 })
+        .expect(201);
+      sectionTwoId = (sectionTwoRes.body as SectionResponseBody).id;
+
+      const sectionOneRes = await request(app.getHttpServer())
+        .post(`/api/v1/courses/${courseId}/sections`)
+        .set('Authorization', `Bearer ${instructor.accessToken}`)
+        .send({ title: 'Basics', order: 1 })
+        .expect(201);
+      sectionOneId = (sectionOneRes.body as SectionResponseBody).id;
+
+      const previewRes = await request(app.getHttpServer())
+        .post(`/api/v1/sections/${sectionOneId}/lessons`)
+        .set('Authorization', `Bearer ${instructor.accessToken}`)
+        .send({ title: 'Free Preview', isPreview: true })
+        .expect(201);
+      previewLessonId = (previewRes.body as LessonResponseBody).id;
+
+      const gatedRes = await request(app.getHttpServer())
+        .post(`/api/v1/sections/${sectionTwoId}/lessons`)
+        .set('Authorization', `Bearer ${instructor.accessToken}`)
+        .send({ title: 'Gated Lesson' })
+        .expect(201);
+      gatedLessonId = (gatedRes.body as LessonResponseBody).id;
+    });
+
+    it('returns 404 for a DRAFT course to an anonymous caller (does not confirm existence)', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/v1/courses/${courseId}/curriculum`)
+        .expect(404);
+    });
+
+    it('returns 404 for a DRAFT course to an unrelated student', async () => {
+      const student = await seedUser(Role.STUDENT);
+      await request(app.getHttpServer())
+        .get(`/api/v1/courses/${courseId}/curriculum`)
+        .set('Authorization', `Bearer ${student.accessToken}`)
+        .expect(404);
+    });
+
+    it('lets the owning instructor see the full tree, sections/lessons in order, nothing locked', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/courses/${courseId}/curriculum`)
+        .set('Authorization', `Bearer ${instructor.accessToken}`)
+        .expect(200);
+
+      const body = res.body as CurriculumResponseBody;
+      expect(body.sections.map((s) => s.id)).toEqual([
+        sectionOneId,
+        sectionTwoId,
+      ]);
+      expect(body.sections[0].lessons.map((l) => l.id)).toEqual([
+        previewLessonId,
+      ]);
+      expect(body.sections[1].lessons.map((l) => l.id)).toEqual([
+        gatedLessonId,
+      ]);
+      expect(body.sections[1].lessons[0].locked).toBe(false);
+    });
+
+    describe('once PUBLISHED', () => {
+      beforeAll(async () => {
+        await prisma.course.update({
+          where: { id: courseId },
+          data: { status: CourseStatus.PUBLISHED },
+        });
+      });
+
+      it('is visible to an anonymous caller, with the non-preview lesson locked', async () => {
+        const res = await request(app.getHttpServer())
+          .get(`/api/v1/courses/${courseId}/curriculum`)
+          .expect(200);
+
+        const body = res.body as CurriculumResponseBody;
+        const previewLesson = body.sections[0].lessons[0];
+        const gatedLesson = body.sections[1].lessons[0];
+        expect(previewLesson.locked).toBe(false);
+        expect(gatedLesson.locked).toBe(true);
+        // Title/order stay visible even locked — only content requires GET /lessons/:id.
+        expect(gatedLesson.title).toBe('Gated Lesson');
+      });
+
+      it('unlocks the gated lesson for an enrolled student', async () => {
+        const student = await seedUser(Role.STUDENT);
+        await seedEnrollment(student.id, courseId);
+
+        const res = await request(app.getHttpServer())
+          .get(`/api/v1/courses/${courseId}/curriculum`)
+          .set('Authorization', `Bearer ${student.accessToken}`)
+          .expect(200);
+
+        const body = res.body as CurriculumResponseBody;
+        expect(body.sections[1].lessons[0].locked).toBe(false);
+      });
+
+      it('keeps the gated lesson locked for an unenrolled student', async () => {
+        const student = await seedUser(Role.STUDENT);
+
+        const res = await request(app.getHttpServer())
+          .get(`/api/v1/courses/${courseId}/curriculum`)
+          .set('Authorization', `Bearer ${student.accessToken}`)
+          .expect(200);
+
+        const body = res.body as CurriculumResponseBody;
+        expect(body.sections[1].lessons[0].locked).toBe(true);
+      });
+
+      it('unlocks everything for an admin regardless of enrollment', async () => {
+        const admin = await seedUser(Role.ADMIN);
+
+        const res = await request(app.getHttpServer())
+          .get(`/api/v1/courses/${courseId}/curriculum`)
+          .set('Authorization', `Bearer ${admin.accessToken}`)
+          .expect(200);
+
+        const body = res.body as CurriculumResponseBody;
+        expect(body.sections[1].lessons[0].locked).toBe(false);
+      });
+    });
+
+    it('returns 404 for a non-existent course', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/v1/courses/${randomUUID()}/curriculum`)
         .set('Authorization', `Bearer ${instructor.accessToken}`)
         .expect(404);
     });

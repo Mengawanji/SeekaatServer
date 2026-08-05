@@ -64,6 +64,7 @@ describe('LessonService', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      findByCourseWithLessons: jest.fn(),
     };
     assetUrlSigner = {
       sign: jest.fn().mockReturnValue('https://signed.example/x'),
