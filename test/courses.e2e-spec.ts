@@ -626,6 +626,151 @@ describe('Courses (e2e)', () => {
     });
   });
 
+  describe('instructor/admin scoped listing (§12 Risk #2)', () => {
+    let instructorA: { id: string; accessToken: string };
+    let instructorB: { id: string; accessToken: string };
+    let admin: { id: string; accessToken: string };
+    let student: { id: string; accessToken: string };
+    let category: { id: string };
+    let courseADraftId: string;
+    let courseAInReviewId: string;
+    let courseBDraftId: string;
+
+    async function createCourse(
+      instructor: { accessToken: string },
+      title: string,
+    ): Promise<string> {
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/courses')
+        .set('Authorization', `Bearer ${instructor.accessToken}`)
+        .send({
+          title,
+          description: 'x',
+          priceCents: 1000,
+          categoryId: category.id,
+        })
+        .expect(201);
+      return (res.body as CourseResponseBody).id;
+    }
+
+    beforeAll(async () => {
+      instructorA = await seedUser(Role.INSTRUCTOR);
+      instructorB = await seedUser(Role.INSTRUCTOR);
+      admin = await seedUser(Role.ADMIN);
+      student = await seedUser(Role.STUDENT);
+      category = await seedCategory();
+
+      courseADraftId = await createCourse(
+        instructorA,
+        `Scoped Listing Draft A ${randomUUID()}`,
+      );
+
+      const inReviewTitle = `Scoped Listing In-Review A ${randomUUID()}`;
+      courseAInReviewId = await createCourse(instructorA, inReviewTitle);
+      await seedLesson(courseAInReviewId);
+      await request(app.getHttpServer())
+        .post(`/api/v1/courses/${courseAInReviewId}/submit-for-review`)
+        .set('Authorization', `Bearer ${instructorA.accessToken}`)
+        .expect(200);
+
+      courseBDraftId = await createCourse(
+        instructorB,
+        `Scoped Listing Draft B ${randomUUID()}`,
+      );
+    });
+
+    it('never lets a student see IN_REVIEW/DRAFT courses via any param combination', async () => {
+      const attempts = [
+        { status: CourseStatus.IN_REVIEW },
+        { status: CourseStatus.DRAFT },
+        { instructorId: instructorA.id },
+        { instructorId: instructorA.id, status: CourseStatus.DRAFT },
+        { mine: true },
+        { mine: true, status: CourseStatus.IN_REVIEW },
+      ];
+
+      for (const query of attempts) {
+        const res = await request(app.getHttpServer())
+          .get('/api/v1/courses')
+          .set('Authorization', `Bearer ${student.accessToken}`)
+          .query(query)
+          .expect(200);
+        const body = res.body as ListCoursesResponseBody;
+        expect(
+          body.data.some((c) =>
+            [courseADraftId, courseAInReviewId, courseBDraftId].includes(c.id),
+          ),
+        ).toBe(false);
+      }
+
+      // Same assertion unauthenticated.
+      for (const query of attempts) {
+        const res = await request(app.getHttpServer())
+          .get('/api/v1/courses')
+          .query(query)
+          .expect(200);
+        const body = res.body as ListCoursesResponseBody;
+        expect(
+          body.data.some((c) =>
+            [courseADraftId, courseAInReviewId, courseBDraftId].includes(c.id),
+          ),
+        ).toBe(false);
+      }
+    });
+
+    it('lets an instructor with mine=true see only their own non-published courses', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/courses')
+        .set('Authorization', `Bearer ${instructorA.accessToken}`)
+        .query({ mine: true })
+        .expect(200);
+
+      const body = res.body as ListCoursesResponseBody;
+      const ids = body.data.map((c) => c.id);
+      expect(ids).toEqual(
+        expect.arrayContaining([courseADraftId, courseAInReviewId]),
+      );
+      expect(ids).not.toContain(courseBDraftId);
+    });
+
+    it("does not let an instructor see another instructor's non-published courses via instructorId", async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/courses')
+        .set('Authorization', `Bearer ${instructorA.accessToken}`)
+        .query({ instructorId: instructorB.id, status: CourseStatus.DRAFT })
+        .expect(200);
+
+      const body = res.body as ListCoursesResponseBody;
+      expect(body.data.some((c) => c.id === courseBDraftId)).toBe(false);
+    });
+
+    it('lets an admin filter status=IN_REVIEW across all instructors', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/courses')
+        .set('Authorization', `Bearer ${admin.accessToken}`)
+        .query({ status: CourseStatus.IN_REVIEW })
+        .expect(200);
+
+      const body = res.body as ListCoursesResponseBody;
+      const ids = body.data.map((c) => c.id);
+      expect(ids).toContain(courseAInReviewId);
+      expect(ids).not.toContain(courseADraftId);
+      expect(ids).not.toContain(courseBDraftId);
+    });
+
+    it('lets an admin combine instructorId+status for a specific instructor', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/courses')
+        .set('Authorization', `Bearer ${admin.accessToken}`)
+        .query({ instructorId: instructorA.id, status: CourseStatus.DRAFT })
+        .expect(200);
+
+      const body = res.body as ListCoursesResponseBody;
+      const ids = body.data.map((c) => c.id);
+      expect(ids).toEqual([courseADraftId]);
+    });
+  });
+
   describe('reviews', () => {
     let instructor: { id: string; accessToken: string };
     let admin: { id: string; accessToken: string };

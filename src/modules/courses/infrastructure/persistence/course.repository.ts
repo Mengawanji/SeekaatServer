@@ -77,9 +77,10 @@ export class CourseRepository implements ICourseRepository {
     }
 
     const where: Prisma.CourseWhereInput = {
-      status: CourseStatus.PUBLISHED,
+      status: filters.status,
       deletedAt: null,
       categoryId: filters.categoryId,
+      instructorId: filters.instructorId,
       level: filters.level,
       priceCents:
         filters.minPrice !== undefined || filters.maxPrice !== undefined
@@ -113,9 +114,14 @@ export class CourseRepository implements ICourseRepository {
   ): Promise<PaginatedCourses> {
     const conditions: Prisma.Sql[] = [
       Prisma.sql`"searchVector" @@ plainto_tsquery('english', ${filters.q})`,
-      Prisma.sql`status = 'PUBLISHED'`,
       Prisma.sql`"deletedAt" IS NULL`,
     ];
+    if (filters.status) {
+      conditions.push(Prisma.sql`status = ${filters.status}::"CourseStatus"`);
+    }
+    if (filters.instructorId) {
+      conditions.push(Prisma.sql`"instructorId" = ${filters.instructorId}`);
+    }
     if (filters.categoryId) {
       conditions.push(Prisma.sql`"categoryId" = ${filters.categoryId}`);
     }

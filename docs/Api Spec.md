@@ -76,7 +76,7 @@ All REST endpoints are versioned under `/api/v1`. This document is the contract 
 |---|---|---|---|
 | GET | `/categories` | 🌐 | |
 | POST | `/categories` | 🔒👑 | |
-| GET | `/courses` `[offset]` | 🌐 | Filters: `categoryId`, `level`, `minPrice`, `maxPrice`, `q` (Postgres FTS) |
+| GET | `/courses` `[offset]` | 🌐 | Filters: `categoryId`, `level`, `minPrice`, `maxPrice`, `q` (Postgres FTS). Permission-guarded: `instructorId`, `mine` (instructor's own courses regardless of status), `status` — for unauthenticated/`STUDENT` callers and for an instructor targeting another instructor's `instructorId`, `status` is forced to `PUBLISHED` regardless of what's passed; an instructor may pass `mine=true` (or `instructorId=<own id>`) to see their own courses at any status; an admin may combine `instructorId`+`status` freely (used by the admin course review queue: `status=IN_REVIEW`, no `instructorId`, to see all pending courses across instructors) |
 | GET | `/courses/:slug` | 🌐 | Only returns `PUBLISHED` courses unless caller is the owning instructor or admin |
 | POST | `/courses` | 🔒🎓 | Creates `status=DRAFT` |
 | PATCH | `/courses/:id` | 🔒🎓 | Ownership-checked; blocked once `IN_REVIEW` until reviewed |

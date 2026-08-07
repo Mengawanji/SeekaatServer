@@ -45,13 +45,19 @@ export class CoursesController {
 
   @Get()
   @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({
     summary:
-      'Public course catalog: list/search PUBLISHED courses (categoryId, level, minPrice, maxPrice, q filters)',
+      'Course catalog: list/search PUBLISHED courses (categoryId, level, minPrice, maxPrice, q filters). ' +
+      'instructorId/mine/status are permission-guarded: only the owning instructor (mine=true, or instructorId=own id) ' +
+      'or an admin can see non-published courses through them',
   })
   @ApiResponse({ status: 200, type: ListCoursesResponseDto })
-  list(@Query() query: ListCoursesQueryDto): Promise<ListCoursesResponseDto> {
-    return this.courseService.list(query);
+  list(
+    @Query() query: ListCoursesQueryDto,
+    @Req() req: Request,
+  ): Promise<ListCoursesResponseDto> {
+    return this.courseService.list(query, req.user);
   }
 
   @Post()

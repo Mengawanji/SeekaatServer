@@ -97,10 +97,14 @@ export class CourseService {
     return toCourseResponseDto(course);
   }
 
-  async list(query: ListCoursesQueryDto): Promise<ListCoursesResponseDto> {
+  async list(
+    query: ListCoursesQueryDto,
+    viewer: CourseViewer | undefined,
+  ): Promise<ListCoursesResponseDto> {
     const { page, limit, categoryId, level, minPrice, maxPrice, q } = query;
+    const { instructorId, status } = this.resolveListScope(viewer, query);
     const { data, total } = await this.courseRepository.search(
-      { categoryId, level, minPrice, maxPrice, q },
+      { categoryId, level, minPrice, maxPrice, q, instructorId, status },
       page,
       limit,
     );
@@ -109,6 +113,38 @@ export class CourseService {
       data.map(toCourseResponseDto),
       new OffsetPaginationMetaDto(page, limit, total),
     );
+  }
+
+  /**
+   * Permission boundary for `GET /courses`'s `instructorId`/`mine`/`status`
+   * params (§12 Risk #2). Lives here, not in the controller, so it can't be
+   * bypassed by a future caller of `list()`. An admin may combine
+   * `instructorId`+`status` freely (the course review queue uses
+   * `status=IN_REVIEW` with no `instructorId` to see all pending courses).
+   * An instructor may see their own non-published courses via `mine=true`
+   * or `instructorId=<own id>`. Every other combination — unauthenticated,
+   * STUDENT, or an instructor targeting someone else's `instructorId` — is
+   * forced to `status=PUBLISHED` so a non-owning, non-admin caller can never
+   * see another instructor's DRAFT/IN_REVIEW/ARCHIVED courses.
+   */
+  private resolveListScope(
+    viewer: CourseViewer | undefined,
+    query: Pick<ListCoursesQueryDto, 'instructorId' | 'mine' | 'status'>,
+  ): { instructorId: string | undefined; status: CourseStatus | undefined } {
+    const { instructorId, mine, status } = query;
+
+    if (viewer?.role === Role.ADMIN) {
+      return { instructorId, status };
+    }
+
+    if (viewer?.role === Role.INSTRUCTOR) {
+      const targetsOwnCourses = mine === true || instructorId === viewer.sub;
+      if (targetsOwnCourses) {
+        return { instructorId: viewer.sub, status };
+      }
+    }
+
+    return { instructorId, status: CourseStatus.PUBLISHED };
   }
 
   async submitForReview(

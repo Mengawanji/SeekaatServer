@@ -238,12 +238,15 @@ describe('CourseService', () => {
     it('maps filters/pagination through to the repository and wraps the offset envelope', async () => {
       courseRepository.search.mockResolvedValue({ data: [course], total: 1 });
 
-      const result = await service.list({
-        page: 1,
-        limit: 20,
-        categoryId: 'category-1',
-        q: 'typescript',
-      });
+      const result = await service.list(
+        {
+          page: 1,
+          limit: 20,
+          categoryId: 'category-1',
+          q: 'typescript',
+        },
+        undefined,
+      );
 
       expect(courseRepository.search).toHaveBeenCalledWith(
         {
@@ -252,12 +255,153 @@ describe('CourseService', () => {
           minPrice: undefined,
           maxPrice: undefined,
           q: 'typescript',
+          instructorId: undefined,
+          status: CourseStatus.PUBLISHED,
         },
         1,
         20,
       );
       expect(result.data).toHaveLength(1);
       expect(result.meta.total).toBe(1);
+    });
+
+    it('forces status=PUBLISHED for an anonymous caller regardless of a requested status', async () => {
+      courseRepository.search.mockResolvedValue({ data: [], total: 0 });
+
+      await service.list(
+        { page: 1, limit: 20, status: CourseStatus.IN_REVIEW },
+        undefined,
+      );
+
+      expect(courseRepository.search).toHaveBeenCalledWith(
+        expect.objectContaining({ status: CourseStatus.PUBLISHED }),
+        1,
+        20,
+      );
+    });
+
+    it('forces status=PUBLISHED for a STUDENT regardless of status/instructorId/mine', async () => {
+      courseRepository.search.mockResolvedValue({ data: [], total: 0 });
+
+      await service.list(
+        {
+          page: 1,
+          limit: 20,
+          status: CourseStatus.DRAFT,
+          instructorId: 'instructor-1',
+          mine: true,
+        },
+        { sub: 'student-1', role: Role.STUDENT },
+      );
+
+      expect(courseRepository.search).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: CourseStatus.PUBLISHED,
+          instructorId: 'instructor-1',
+        }),
+        1,
+        20,
+      );
+    });
+
+    it('scopes to the caller with mine=true, exposing non-published statuses', async () => {
+      courseRepository.search.mockResolvedValue({ data: [], total: 0 });
+
+      await service.list(
+        { page: 1, limit: 20, mine: true, status: CourseStatus.DRAFT },
+        { sub: 'instructor-1', role: Role.INSTRUCTOR },
+      );
+
+      expect(courseRepository.search).toHaveBeenCalledWith(
+        expect.objectContaining({
+          instructorId: 'instructor-1',
+          status: CourseStatus.DRAFT,
+        }),
+        1,
+        20,
+      );
+    });
+
+    it('lets an instructor pass their own id via instructorId with the same effect as mine=true', async () => {
+      courseRepository.search.mockResolvedValue({ data: [], total: 0 });
+
+      await service.list(
+        { page: 1, limit: 20, instructorId: 'instructor-1' },
+        { sub: 'instructor-1', role: Role.INSTRUCTOR },
+      );
+
+      expect(courseRepository.search).toHaveBeenCalledWith(
+        expect.objectContaining({
+          instructorId: 'instructor-1',
+          status: undefined,
+        }),
+        1,
+        20,
+      );
+    });
+
+    it("does not expose another instructor's non-published courses via instructorId", async () => {
+      courseRepository.search.mockResolvedValue({ data: [], total: 0 });
+
+      await service.list(
+        {
+          page: 1,
+          limit: 20,
+          instructorId: 'someone-else',
+          status: CourseStatus.IN_REVIEW,
+        },
+        { sub: 'instructor-1', role: Role.INSTRUCTOR },
+      );
+
+      expect(courseRepository.search).toHaveBeenCalledWith(
+        expect.objectContaining({
+          instructorId: 'someone-else',
+          status: CourseStatus.PUBLISHED,
+        }),
+        1,
+        20,
+      );
+    });
+
+    it('lets an admin filter status=IN_REVIEW across all instructors', async () => {
+      courseRepository.search.mockResolvedValue({ data: [], total: 0 });
+
+      await service.list(
+        { page: 1, limit: 20, status: CourseStatus.IN_REVIEW },
+        { sub: 'admin-1', role: Role.ADMIN },
+      );
+
+      expect(courseRepository.search).toHaveBeenCalledWith(
+        expect.objectContaining({
+          instructorId: undefined,
+          status: CourseStatus.IN_REVIEW,
+        }),
+        1,
+        20,
+      );
+    });
+
+    it('lets an admin combine instructorId+status for any instructor', async () => {
+      courseRepository.search.mockResolvedValue({ data: [], total: 0 });
+
+      await service.list(
+        {
+          page: 1,
+          limit: 20,
+          instructorId: 'instructor-1',
+          status: CourseStatus.DRAFT,
+        },
+        { sub: 'admin-1', role: Role.ADMIN },
+      );
+
+      expect(courseRepository.search).toHaveBeenCalledWith(
+        expect.objectContaining({
+          instructorId: 'instructor-1',
+          status: CourseStatus.DRAFT,
+        }),
+        1,
+        20,
+      );
     });
   });
 

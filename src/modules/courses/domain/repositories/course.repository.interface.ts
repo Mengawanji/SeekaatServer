@@ -1,4 +1,4 @@
-import { Course, CourseLevel } from '@prisma/client';
+import { Course, CourseLevel, CourseStatus } from '@prisma/client';
 
 export const COURSE_REPOSITORY = Symbol('COURSE_REPOSITORY');
 
@@ -30,6 +30,15 @@ export interface CourseListFilters {
   maxPrice?: number;
   /** Postgres full-text search term against `searchVector` (database-schema.md §3). */
   q?: string;
+  instructorId?: string;
+  /**
+   * When omitted, no status restriction is applied at this layer — the
+   * caller (`CourseService.list`) is responsible for resolving this to
+   * `PUBLISHED` for anonymous/student/other-instructor callers before it
+   * ever reaches the repository. This layer is a dumb data-access filter,
+   * not a permission boundary.
+   */
+  status?: CourseStatus;
 }
 
 export interface PaginatedCourses {
@@ -53,9 +62,11 @@ export interface ICourseRepository {
   update(id: string, input: UpdateCourseInput): Promise<Course>;
 
   /**
-   * Public catalog listing/search. Always scoped to `status=PUBLISHED`.
-   * When `filters.q` is set, uses the raw-SQL Postgres FTS query
-   * (database-schema.md §3.4); otherwise a standard filtered query.
+   * Catalog listing/search. Applies `filters.status`/`filters.instructorId`
+   * as plain equality filters with no permission logic of its own — see
+   * `CourseListFilters.status`. When `filters.q` is set, uses the raw-SQL
+   * Postgres FTS query (database-schema.md §3.4); otherwise a standard
+   * filtered query.
    */
   search(
     filters: CourseListFilters,
